@@ -17,6 +17,9 @@ body { font: 15px/1.4 system-ui,sans-serif; max-width:740px; margin:4vh auto; pa
 .form-range { width:100%; margin:0; accent-color:light-dark(#273637,#e0eee9) }
 .text-muted {color:light-dark(#595e59,#b7bcb8)} .text-small {font-size:13px}
 button {cursor:pointer} *{box-sizing:border-box} output{font-variant-numeric:tabular-nums}
+.btn {font:500 14px system-ui,sans-serif;border:1px solid light-dark(#abaea9,#717773);
+  color:inherit;background:light-dark(#fff,#2e302f);border-radius:9px;padding:10px 14px;min-height:44px}
+.btn:hover {border-color:currentColor}
 </style><body>`;
 writeFileSync(output, process.argv.includes('--fragment') ? fragment : preamble + fragment + '</body></html>');
 console.log(output);

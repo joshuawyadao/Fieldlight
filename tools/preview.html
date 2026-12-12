@@ -14,7 +14,10 @@
       <button type="button" data-action="back" aria-label="Back">BACK</button>
     </div>
   </div>
-  <div class="fl-summary" aria-live="polite"></div>
+  <div class="fl-shortcuts">
+    <button type="button" class="btn" data-action="menu">Guide · Hold UP</button>
+    <div class="fl-summary" aria-live="polite"></div>
+  </div>
   <div class="fl-controls">
     <label class="form-label"><span class="fl-pair">Time of day <output class="tabular-nums" for="fl-time"></output></span>
       <input id="fl-time" type="range" class="form-range" min="0" max="1439" value="995">
@@ -65,6 +68,9 @@
 #fieldlight-fenix [data-action=back] {left:93%; top:calc(77% - 22px)}
 #fieldlight-fenix [data-action=back]::before {left:0; transform:rotate(32deg)}
 #fieldlight-fenix .fl-summary, #fieldlight-fenix .fl-caption {text-align:center}
+#fieldlight-fenix .fl-shortcuts {display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap}
+#fieldlight-fenix .fl-watch button[data-action=up] {touch-action:manipulation; user-select:none; -webkit-touch-callout:none}
+#fieldlight-fenix .fl-controls[hidden] {display:none}
 #fieldlight-fenix .fl-controls {display:grid; grid-template-columns:1fr 1fr; gap:12px 32px; width:min(100%,540px); margin-inline:auto}
 #fieldlight-fenix .fl-pair {display:flex; justify-content:space-between}
 @container (width < 480px) {
@@ -92,6 +98,8 @@
   const canvas = get('canvas'), ctx = canvas.getContext('2d');
   const time = get('#fl-time'), aim = get('#fl-aim');
   const summary = get('.fl-summary');
+  const menu = get('[data-action=menu]');
+  const up = get('[data-action=up]');
   const base = Date.UTC(2026,11,12,8) / 1000;
   const controls = {size:'47 mm'};
   let view, buttons, closed = false;
@@ -130,6 +138,12 @@
     const degrees=Number(aim.value);
     get('[for=fl-time]').value=FieldScreen.clock(mock.epoch);
     get('[for=fl-aim]').value=degrees+'° '+FieldScreen.compassPoint(degrees);
+    const guide = view.guide;
+    get('.fl-controls').hidden = closed || guide.active;
+    menu.hidden = closed;
+    menu.textContent = guide.active ? 'Close guide' : 'Guide · Hold UP';
+    up.setAttribute('aria-label',guide.active?'Up, previous situation':'Up, previous page. Hold for guide');
+    get('[data-action=down]').setAttribute('aria-label',guide.active?'Down, next situation':'Down, next page');
     if (closed) {
       dc.clear();FieldScreen.line(dc,106,'FIELDLIGHT',2,FieldScreen.GOLD);
       FieldScreen.line(dc,150,'START  Open',2,FieldScreen.WHITE);
@@ -137,46 +151,78 @@
     } else {
       if (mock.sensor) mock.sensor({heading:degrees*Solar.RAD});
       view.onUpdate(dc);
-      summary.textContent=['Light  ·  START refreshes GPS',
+      summary.textContent=guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
         'Timing  ·  START cycles dawn and dusk',
         'Weather  ·  START shows the next hour'][view.page];
     }
     canvas.setAttribute('aria-label',spoken.join(', '));
-    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':summary.textContent);
+    const startLabel=guide.active?'Start, '+guide.ACTIONS[guide.panel]:summary.textContent;
+    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':startLabel);
     for (const button of root.querySelectorAll('button')) {
       button.disabled=closed && button.dataset.action!=='start';
     }
   }
-  function openPage(page=0,detail=0) {
+  function openPage(page=0,detail=0,scene=0,keepTiming=false) {
     if (view) view.onHide();
     closed=false;sample();
     [view,buttons]=new FieldlightApp().getInitialView();
     view.onShow();
+    if (Number.isInteger(scene) && scene>0 && scene<view.guide.CARDS.length) {
+      buttons.onMenu();
+      for(let i=0;i<scene;i++) buttons.onNextPage();
+      buttons.onMenu();
+    }
     if (page===1) buttons.onNextPage();
     if (page===2) buttons.onPreviousPage();
-    for(let i=0;i<detail && i<4 && page;i++) buttons.onSelect();
+    if (page===1 && keepTiming && Number.isInteger(detail)) {
+      for(let i=0;i<4 && view.windowIndex!==detail;i++) buttons.onSelect();
+    }
+    if(page===2 && Number.isInteger(detail) && detail>0 && detail<=view.weather.hours.length) {
+      for(let i=0;i<detail;i++) buttons.onSelect();
+    }
     paint();
   }
   function save() {
     const state={time:Number(time.value),heading:Number(aim.value),page:view.page,
-      index:view.page===1?view.windowIndex:view.forecastIndex,closed};
+      index:view.page===1?view.windowIndex:view.forecastIndex,closed,
+      guide:view.guide.active,scene:view.guide.scene,panel:view.guide.panel};
     window.openai?.setWidgetState?.({modelContent:null, privateContent:state}).catch(()=>{});
   }
   function restore(snapshot) {
     const state=snapshot?.privateContent||{};
     time.value=Number.isFinite(state.time)?state.time:995;
     aim.value=Number.isFinite(state.heading)?state.heading:165;
-    openPage(state.page);
-    if (state.page===1 && Number.isInteger(state.index)) {
-      for(let i=0;i<4 && view.windowIndex!==state.index;i++) buttons.onSelect();
-    } else if (state.page===2 && Number.isInteger(state.index)) openPage(2,state.index);
+    openPage(state.page,state.index,state.scene,true);
+    if(state.guide && !state.closed) {
+      buttons.onMenu();
+      if(Number.isInteger(state.panel) && state.panel>0 && state.panel<3) {
+        for(let i=0;i<state.panel;i++) buttons.onSelect();
+      }
+    }
     if(state.closed){closed=true;view.onHide();}
     paint();
   }
-  for(const button of root.querySelectorAll('button')) {
+  // Emulate the watch MENU behavior. Keep a click equivalent for keyboard
+  // access and for mobile browsers that reserve long presses for the OS.
+  let hold, consumed = false;
+  function cancelHold(){ clearTimeout(hold); }
+  up.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    cancelHold(); consumed=false;
+    hold=setTimeout(()=>{
+      if(closed) return;
+      consumed=true; buttons.onMenu(); paint(); save();
+    },600);
+  });
+  for(const event of ['pointerup','pointercancel','pointerleave']) up.addEventListener(event,cancelHold);
+  up.addEventListener('contextmenu',event=>event.preventDefault());
+  window.addEventListener('blur',cancelHold);
+  for(const button of root.querySelectorAll('button[data-action]')) {
     button.addEventListener('click',()=>{
       const action=button.dataset.action;
+      if(action==='up' && consumed) {consumed=false;return;}
       if(closed){openPage();}
+      else if(action==='menu') buttons.onMenu();
       else if(action==='up') buttons.onPreviousPage();
       else if(action==='down') buttons.onNextPage();
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
@@ -187,7 +233,7 @@
       paint();save();
     });
   }
-  time.addEventListener('input',()=>openPage(view.page,view.page===2?view.forecastIndex:0));
+  time.addEventListener('input',()=>openPage(view.page,view.forecastIndex,view.guide.scene));
   aim.addEventListener('input',paint);
   time.addEventListener('change',save);aim.addEventListener('change',save);
   restore(window.openai?.widgetState);

@@ -12,8 +12,8 @@ Prepare a first field test of Fieldlight by adding a compact offline shooting gu
 - [x] Check the three-page baseline, tests, SDK and Garmin profile availability.
 - [x] Add a guide opened with MENU from any existing page. Retain the selected situation in memory and support both Solar display sizes without GPS or weather.
 - [x] Add Monkey C cases and extend the offline harness to cover all cards, button actions, sensor state, missing data and circular layouts.
-- [ ] Update the browser preview to run the same code and test the controls at desktop and phone widths.
-- [ ] Add a single local readiness command for offline checks, generic compilation and installed Solar targets, with clear reporting when neither profile is available.
+- [x] Update the browser preview to run the same code and test the controls at desktop and phone widths.
+- [x] Add a single local readiness command for offline checks, generic compilation and installed Solar targets, with clear reporting when neither profile is available.
 - [ ] Update README.md and add a short first-test checklist with expected results and remaining physical checks.
 - [ ] Run the checks and record device-specific blockers. Leave sign-in, installation and the real wrist trial for the user's return.
 
