@@ -1,0 +1,41 @@
+# Fieldlight
+
+A button-operated Connect IQ photography assistant for the [47 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar47mm/) and [51 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar51mm/) fēnix 8 Solar. Keep the camera in hand, find the light, see when it changes and check the forecast.
+
+## Try it
+
+Run `make preview` in this folder with Node.js 20 or later, then open `build/Fieldlight.html`. The example uses San Francisco on December 12, 2026. It runs the watch’s solar math, button handlers and drawing code with simulated GPS, compass and weather data. Browser fonts approximate the watch.
+
+Try **16:35** and aim at **165°** for side light from the right. Change the heading to **240°** for backlight. Press DOWN for the evening windows, START for tomorrow morning, then DOWN for weather.
+
+## On a shoot
+
+Hold the watch level with its 12 o’clock edge pointing from the camera toward the subject. The amber dot points toward the sun relative to that edge. If it sits at the top of the dial, the sun is behind your subject. The number always gives a bearing clockwise from true north. With no compass reading the dot disappears and the numeric bearing remains.
+
+| Page | What to look for | START |
+| --- | --- | --- |
+| Light | Sun bearing, elevation, lighting relative to the camera and next change. After dark, the next available sunrise replaces the underground sun. | Request a fresh GPS fix. Press again to cancel. |
+| Timing | Golden and blue windows plus sunrise or sunset time and bearing. Opens at the next relevant half of the day. | Cycle dawn and dusk for the current and next solar day. |
+| Weather | Condition, cloud cover, precipitation chance, wind and the observation’s age and distance when available. | Cycle up to three upcoming forecast hours and back to current conditions. |
+
+**DOWN** moves forward. **UP** moves backward. Both wrap. **BACK** goes to Light, then exits from Light. LIGHT keeps its system function. No touch or phone interaction is required for navigation.
+
+### What the readings mean
+
+- **Location.** The app uses a timestamped fix less than one hour old, if available. GPS age turns amber at 30 minutes. After an hour the app asks for a new fix. Press START after moving to another location. A request times out after a minute. A failed refresh can leave the preceding valid location in use until it expires. The app requests Positioning and Sensor access. It stores no coordinates on disk, tracks no route, and stops listening to the compass off the Light page.
+- **Light.** The [US Naval Observatory equations](https://aa.usno.navy.mil/faq/sun_approx) give an estimate from watch time and coordinates, even offline. Times use the watch’s local time zone, 24-hour clock and month/day dates. Sunrise and sunset use −0.833° elevation. [Golden hour spans −4° to +6° and blue hour spans −6° to −4°](https://www.photopills.com/articles/mastering-golden-hour-blue-hour-magic-hours-and-twilights). Elevation is geometric. Clouds, trees, buildings and local terrain may block sunlight. Front, rim, side and backlight describe geometry alone. Meter exposure with the camera. Missing crossings show dashes, especially in polar regions. Times near grazing crossings have greater uncertainty.
+- **Weather.** [Garmin’s cached weather](https://developer.garmin.com/connect-iq/articles/core-topics/Sensors.html) usually needs a paired phone with data for updates. It may use a configured location. “Check” marks stale or incomplete observations, including ages over an hour. “Far site” flags an observation more than 25 miles (40 km) away. On forecasts, age and distance refer to the current observation. A dash means missing data. Wind follows the watch’s distance units. A fresh GPS fix does not request a weather update.
+
+## Build and install
+
+1. In [Garmin SDK Manager](https://developer.garmin.com/connect-iq/connect-iq-basics/getting-started/), sign in with Garmin Connect. On the Devices tab download the fēnix 8 **Solar** profile for your case size. A generic SDK download alone lacks these device definitions.
+2. This workspace uses Connect IQ SDK 9.3.1 and a local testing key outside Git. Elsewhere, set `SDK_HOME` to the unpacked SDK directory and `KEY` to your private DER developer key. Garmin’s Monkey C extension can generate a developer key. The Makefile expects Java and macOS or Linux.
+3. Run `make solar47` or `make solar51`. The corresponding output is `build/47mm/FLight.prg` or `build/51mm/FLight.prg`. If the compiler reports an invalid device ID, verify the matching profile finished downloading under the same user account.
+4. Use [Garmin’s sideload instructions](https://developer.garmin.com/connect-iq/connect-iq-basics/your-first-app/). Transfer only the matching release file to `GARMIN/APPS` over USB, disconnect and open Fieldlight from Apps. Keep the signing key private. Never install files from `build/generic` or `build/tests`.
+
+## Checks
+
+- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather data and gaps, seasonal crossings, date changes, GPS lifecycle and navigation at both round screen sizes.
+- `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
+- With the profiles installed, run `make simulator`. Once it opens, run `make test47` and/or `make test51` to execute the Monkey C tests in Garmin’s simulator.
+- Before relying on the app in the field, check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK on the watch. The browser and generic compiler cannot verify these hardware behaviors.

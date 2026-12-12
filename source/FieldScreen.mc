@@ -7,10 +7,8 @@ import Toybox.Time.Gregorian;
 module FieldScreen {
     const WHITE = 0xFFFFFF;
     const MUTED = 0xAAAAAA;
-
     const GOLD = 0xFFAA00;
     const SKY = 0x55FFFF;
-
 
     function ink(dc, color) {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
@@ -102,11 +100,11 @@ module FieldScreen {
         return age < 1 ? "GPS now" : "GPS " + age.toNumber().toString() + "m ago";
     }
 
-    function light(dc, v as FieldView) {
+    function light(dc, v as FieldView, here as Array) {
         var alt = v.sun[1];
         var az = v.sun[0];
         var title = Solar.phase(alt);
-        var sub = degree(alt) + " high";
+        var sub = alt < 0 ? "At horizon" : degree(alt) + " high";
         var tint = alt < -4 ? SKY : GOLD;
         var note = "True bearing";
         if (alt < -0.833) {
@@ -117,7 +115,7 @@ module FieldScreen {
                 for (var i = 0; i < v.schedule.size(); i += 2) {
                     var rise = v.schedule[i][2];
                     if (rise != null && rise > v.now) {
-                        az = Solar.position(rise, v.coords[0], v.coords[1])[0];
+                        az = Solar.position(rise, here[0], here[1])[0];
                         title = "NEXT SUNRISE";
                         sub = clock(rise) + "  /  " + date(rise);
                         note = "Rise direction";
@@ -143,7 +141,7 @@ module FieldScreen {
         return clock(first) + " - " + clock(last);
     }
 
-    function windows(dc, v as FieldView) {
+    function windows(dc, v as FieldView, here as Array) {
         var index = v.windowIndex;
         var am = index % 2 == 0;
         var t = v.schedule[index];
@@ -153,11 +151,11 @@ module FieldScreen {
         }
         if (anchor == null) {
             anchor = (v.day + (index / 2).toNumber()) * 86400 + 43200
-                - Math.round(v.coords[1] * 240).toNumber();
+                - Math.round(here[1] * 240).toNumber();
         }
         var label = (am ? "Sunrise " : "Sunset ") + clock(t[2]);
         if (t[2] != null) {
-            var az = Solar.position(t[2], v.coords[0], v.coords[1])[0];
+            var az = Solar.position(t[2], here[0], here[1])[0];
             label += "  " + degree(Math.round(az).toNumber() % 360);
         }
         var gold = am ? span(t[1], t[3]) : span(t[3], t[1]);
@@ -175,18 +173,18 @@ module FieldScreen {
         var wx = v.weather;
         var index = v.forecastIndex;
         var future = index != 0;
-        var row = future ? wx.hours[index - 1] : null;
+        var row = future ? wx.hours[index - 1] : [null, wx.rain, wx.cloud, wx.wind];
         var warning = wx.isStale || wx.isRemote;
         var title = future ? "FORECAST" : "WEATHER";
         var subtitle = future ? date(row[0]) + "  " + clock(row[0]) : wx.condition;
-        var status = wx.age;
+        var status = future ? "Obs  " + wx.age : wx.age;
         if (wx.isRemote) { status = "Far site  " + wx.age; }
         else if (wx.isStale) { status = "Check  " + wx.age; }
         line(dc, 32, title, 1, SKY);
         line(dc, 65, subtitle, 3, WHITE);
-        line(dc, 103, "Cloud " + (future ? row[2] : wx.cloud), 2, WHITE);
-        line(dc, 132, "Precip " + (future ? row[1] : wx.rain), 2, SKY);
-        line(dc, 161, "Wind " + (future ? row[3] : wx.wind), 2, WHITE);
+        line(dc, 103, "Cloud " + row[2], 2, WHITE);
+        line(dc, 132, "Precip " + row[1], 2, SKY);
+        line(dc, 161, "Wind " + row[3], 2, WHITE);
         line(dc, 193, status, 0, warning ? GOLD : MUTED);
         line(dc, 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
     }
@@ -194,6 +192,7 @@ module FieldScreen {
     function draw(dc as Graphics.Dc, v as FieldView) {
         dc.setColor(WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        var here = v.coords;
         if (v.page == 2) {
             if (v.weather.condition.equals("No weather") && v.weather.hours.size() == 0 &&
                 v.weather.wind.equals("--") && v.weather.cloud.equals("--") &&
@@ -205,17 +204,17 @@ module FieldScreen {
             } else {
                 conditions(dc, v);
             }
-        } else if (v.coords == null) {
+        } else if (here == null) {
             dial(dc, null);
-            line(dc, 59, "FIELDLIGHT", 1, GOLD);
+            line(dc, 59, v.page == 0 ? "FIELDLIGHT" : "LIGHT TIMES", 1, GOLD);
             line(dc, 103, v.seeking != null ? "Finding GPS" :
-                (v.failed ? "No GPS fix" : "Sun position"), 3, WHITE);
+                (v.failed ? "No GPS fix" : "Location needed"), 3, WHITE);
             line(dc, 141, v.seeking != null ? "START  Cancel" : "START  Get GPS", 2, SKY);
-            line(dc, 185, "UP  Weather", 1, MUTED);
+            line(dc, 185, v.page == 0 ? "UP  Weather" : "DOWN  Weather", 1, MUTED);
         } else if (v.page == 0) {
-            light(dc, v);
+            light(dc, v, here);
         } else {
-            windows(dc, v);
+            windows(dc, v, here);
         }
     }
 }

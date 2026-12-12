@@ -33,7 +33,7 @@ class FieldWeather {
     }
 
     // now is Unix seconds. location may be null while GPS is acquiring.
-    function refresh(now, location) {
+    function refresh(now, location as Position.Location?) {
         var current = Weather.getCurrentConditions();
         var forecast = Weather.getHourlyForecast();
         var currentData = null;
@@ -46,17 +46,18 @@ class FieldWeather {
                 current.windBearing, current.cloudCover,
                 current.precipitationChance,
                 observed == null ? null : observed.value()];
-            if (location != null && current.observationLocationPosition != null) {
-                siteMeters = metersBetween(location,
-                    current.observationLocationPosition);
+            var station = current.observationLocationPosition;
+            if (location != null && station != null) {
+                siteMeters = metersBetween(location, station);
             }
         }
 
         if (forecast != null) {
             for (var f = 0; f < forecast.size(); f += 1) {
                 var item = forecast[f];
-                if (item != null && item.forecastTime != null) {
-                    forecastData.add([item.forecastTime.value(),
+                var validAt = item.forecastTime;
+                if (validAt != null) {
+                    forecastData.add([validAt.value(),
                         item.precipitationChance, item.cloudCover,
                         item.windSpeed, item.windBearing]);
                 }

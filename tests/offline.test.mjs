@@ -32,7 +32,9 @@ test('morning and evening cross each threshold in order across seasons and the d
         });
       }
       const tomorrow = Solar.windows(day + 1, lat, lon);
-      const next = Solar.nextEvent(pm[0], tomorrow.slice(0, 0).concat([am, pm], tomorrow));
+      const schedule = tomorrow.slice();
+      schedule.unshift(am, pm);
+      const next = Solar.nextEvent(pm[0], schedule);
       assert.equal(next[0], tomorrow[0][0]);
       assert.equal(next[1], 'Blue');
       assert.equal(next[2], 2);
@@ -88,3 +90,77 @@ test('GPS timeout, retry, heading release, midnight, weather access and exit', (
   assert.equal(mock.gps, null);
   assert.equal(mock.tick, null);
 });
+
+// Approximate system fonts and check every line against the circular boundary.
+// The SDK simulator and real hardware are still needed for exact font metrics.
+function display(size) {
+  const rows = [];
+  return {
+    rows, getWidth: () => size, getFontHeight: n => n * 1.15,
+    getTextWidthInPixels: (text, n) => text.length * n * 0.58,
+    setColor() {}, setPenWidth() {}, drawLine() {}, fillCircle() {},
+    clear() { rows.length = 0; },
+    drawText(x, y, font, text) {
+      const height = this.getFontHeight(font);
+      const width = this.getTextWidthInPixels(text, font);
+      const edge = Math.abs(y + height / 2 - size / 2) + height / 2;
+      assert.equal(x, size / 2);
+      assert.ok(Math.hypot(width / 2, edge) <= size / 2, text);
+      assert.doesNotMatch(text, /NaN|undefined|null/);
+      rows.push(text);
+    }
+  };
+}
+
+for (const size of [260, 280]) {
+  test(size + 'px round screen, weather, compass fallback and fix expiry', () => {
+    const {mock, fix, FieldlightApp, Time, run} = boot();
+    const dc = display(size);
+    const [view, buttons] = new FieldlightApp().getInitialView();
+    const read = () => {
+      view.onUpdate(dc);
+      return dc.rows.join(' • ');
+    };
+    mock.offset = -28800;
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    view.onShow();
+    assert.match(read(), /Get GPS/);
+    buttons.onPreviousPage();
+    assert.match(read(), /Sync Garmin/);
+    buttons.onBack();
+    buttons.onNextPage();
+    buttons.onSelect();
+    assert.match(read(), /Finding GPS/);
+    mock.gps(fix(37.7749, -122.4194, mock.epoch));
+    assert.match(read(), /DUSK.*Sunset 16:51/);
+    buttons.onSelect();
+    assert.match(read(), /DAWN.*Sunrise 07:17/);
+    buttons.onBack();
+    assert.match(read(), /GOLDEN HOUR.*True bearing/);
+    mock.sensor({heading: 240 * Math.PI / 180});
+    assert.match(read(), /Backlight/);
+    mock.sensor({heading: null});
+    assert.match(read(), /True bearing/);
+    mock.current = {condition: 11, cloudCover: 90, precipitationChance: 60,
+      observationTime: new Time.Moment(mock.epoch - 5400), windSpeed: 10, windBearing: 90,
+      observationLocationPosition: fix(36, -121, mock.epoch).position};
+    mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600),precipitationChance:i*10}))');
+    buttons.onPreviousPage();
+    assert.match(read(), /Scattered showers.*Precip 60%.*Far site/);
+    for (const pct of [10,20,30]) {
+      buttons.onSelect();
+      assert.match(read(), new RegExp('FORECAST.*Precip ' + pct + '%'));
+    }
+    buttons.onSelect();
+    assert.match(read(), /^WEATHER/);
+    buttons.onBack();
+    mock.epoch += 3600;
+    mock.tick();
+    assert.match(read(), /Location needed/);
+    assert.equal(mock.sensor, null);
+    buttons.onSelect();
+    mock.gps(fix(37.7749, -122.4194, mock.epoch));
+    assert.match(read(), /NEXT SUNRISE/);
+    view.onHide();
+  });
+}

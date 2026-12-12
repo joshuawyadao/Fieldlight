@@ -7,11 +7,11 @@ import Toybox.Timer;
 import Toybox.WatchUi;
 
 class FieldView extends WatchUi.View {
-    var page = 0;
-    var windowIndex = 0;
-    var forecastIndex = 0;
+    var page as Number = 0;
+    var windowIndex as Number = 0;
+    var forecastIndex as Number = 0;
     var weather as FieldWeather;
-    var location;
+    var location as Position.Location?;
     var coords as Array?;
     var fixTime;
     var seeking;
@@ -19,12 +19,12 @@ class FieldView extends WatchUi.View {
     var heading;
     var listening = false;
     var visible = false;
-    var timer;
+    var timer as Timer.Timer;
     var now;
     var minute;
     var day;
-    var sun as Array?;
-    var schedule as Array<Array>?;
+    var sun as Array = [];
+    var schedule as Array<Array> = [];
     var upcoming as Array?;
 
     function initialize() {
@@ -69,8 +69,8 @@ class FieldView extends WatchUi.View {
 
     function onHeading(info as Sensor.Info) as Void {
         if (!listening) { return; }
-        var degrees = info.heading == null ? null :
-            Math.round(info.heading / Solar.RAD).toNumber();
+        var raw = info.heading;
+        var degrees = raw == null ? null : Math.round(raw / Solar.RAD).toNumber();
         if (degrees != heading) {
             heading = degrees;
             WatchUi.requestUpdate();
@@ -84,15 +84,17 @@ class FieldView extends WatchUi.View {
         }
     }
 
-    function acceptFix(info) {
-        if (info.position == null || info.when == null) { return false; }
-        var stamp = info.when.value();
+    function acceptFix(info as Position.Info) as Boolean {
+        var site = info.position;
+        var acquired = info.when;
+        if (site == null || acquired == null) { return false; }
+        var stamp = acquired.value();
         var age = now - stamp;
         if (age < -60 || age >= 3600 || (seeking != null && age > 120)) {
             return false;
         }
-        location = info.position;
-        coords = location.toDegrees();
+        location = site;
+        coords = site.toDegrees();
         fixTime = stamp;
         day = null;
         return true;
@@ -104,6 +106,7 @@ class FieldView extends WatchUi.View {
         failed = info == null || info.accuracy < Position.QUALITY_POOR || !acceptFix(info);
         cancelFix();
         updateData();
+        if (page == 1 && upcoming != null) { windowIndex = upcoming[2]; }
         compass();
         WatchUi.requestUpdate();
     }
@@ -130,17 +133,18 @@ class FieldView extends WatchUi.View {
             upcoming = null;
             compass();
         }
-        if (coords != null) {
-            var current = Solar.dayIndex(now, coords[1]);
+        var here = coords;
+        if (here != null) {
+            var current = Solar.dayIndex(now, here[1]);
             if (day != current) {
                 day = current;
-                var today = Solar.windows(day, coords[0], coords[1]);
-                var tomorrow = Solar.windows(day + 1, coords[0], coords[1]);
+                var today = Solar.windows(day, here[0], here[1]);
+                var tomorrow = Solar.windows(day + 1, here[0], here[1]);
                 schedule = [today[0], today[1], tomorrow[0], tomorrow[1]];
                 // Keep an open page on the same event across solar midnight.
                 if (windowIndex >= 2) { windowIndex -= 2; }
             }
-            sun = Solar.position(now, coords[0], coords[1]);
+            sun = Solar.position(now, here[0], here[1]);
             upcoming = Solar.nextEvent(now, schedule);
         }
         if (page == 2) {
