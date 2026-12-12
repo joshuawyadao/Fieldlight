@@ -35,7 +35,16 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    function onMenu() {
+        view.showGuide();
+        return true;
+    }
+
     function onBack() {
+        if (view.guide.active) {
+            view.backFromGuide();
+            return true;
+        }
         if (view.page == 0) { return false; }
         view.changePage(-view.page);
         return true;

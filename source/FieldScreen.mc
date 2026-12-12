@@ -189,9 +189,31 @@ module FieldScreen {
         line(dc, 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
     }
 
+    function guideCard(dc as Graphics.Dc, guide as FieldGuide) {
+        var panel = guide.panel;
+        var color = panel == 0 ? GOLD : SKY;
+        line(dc, 38, guide.TITLES[panel], 1, color);
+        line(dc, 72, guide.name(), 2, WHITE);
+        line(dc, 110, guide.primary(), panel == 0 ? 4 : 3, color);
+        line(dc, 146, guide.secondary(), 2, WHITE);
+        line(dc, 185, "START  " + guide.ACTIONS[panel], 1, MUTED);
+        var count = guide.CARDS.size();
+        var mid = dc.getWidth() / 2;
+        var y = mid * 1.67;
+        for (var i = 0; i < count; i += 1) {
+            var x = mid + (2 * i - count + 1) * 7;
+            ink(dc, i == guide.scene ? color : MUTED);
+            dc.fillCircle(x, y, i == guide.scene ? 4 : 2);
+        }
+    }
+
     function draw(dc as Graphics.Dc, v as FieldView) {
         dc.setColor(WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        if (v.guide.active) {
+            guideCard(dc, v.guide);
+            return;
+        }
         var here = v.coords;
         if (v.page == 2) {
             if (v.weather.condition.equals("No weather") && v.weather.hours.size() == 0 &&
@@ -210,7 +232,8 @@ module FieldScreen {
             line(dc, 103, v.seeking != null ? "Finding GPS" :
                 (v.failed ? "No GPS fix" : "Location needed"), 3, WHITE);
             line(dc, 141, v.seeking != null ? "START  Cancel" : "START  Get GPS", 2, SKY);
-            line(dc, 185, v.page == 0 ? "UP  Weather" : "DOWN  Weather", 1, MUTED);
+            line(dc, 178, v.page == 0 ? "UP  Weather" : "DOWN  Weather", 1, MUTED);
+            line(dc, 209, "Hold UP  Guide", 0, GOLD);
         } else if (v.page == 0) {
             light(dc, v, here);
         } else {

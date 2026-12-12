@@ -10,8 +10,10 @@ function boot() {
   return {run, ...run('({Solar, mock, fix, FieldlightApp, Time, FieldScreen})')};
 }
 
-test('execute native solar and weather cases against the host adapter', () => {
-  for (const [name, ok] of boot().run(cases())) { assert.equal(ok, true, name); }
+test('execute native solar, weather and guide cases against the host adapter', () => {
+  const results = boot().run(cases());
+  assert.ok(results.some(([name]) => name === 'guideNavigationTest'));
+  for (const [name, ok] of results) { assert.equal(ok, true, name); }
 });
 
 test('morning and evening cross each threshold in order across seasons and the date line', () => {
@@ -113,6 +115,45 @@ function display(size) {
 }
 
 for (const size of [260, 280]) {
+  test(size + 'px guide covers every situation and panel with no GPS or weather', () => {
+    const {mock, FieldlightApp} = boot();
+    mock.epoch = 1797116400;
+    const [view, keys] = new FieldlightApp().getInitialView();
+    view.onShow();
+    const dc = display(size);
+    assert.equal(keys.onMenu(), true);
+    const unique = new Set();
+    for (let panel = 0; panel < 3; panel++) {
+      for (let scene = 0; scene < 6; scene++) {
+        view.onUpdate(dc);
+        const [title, topic, primary, secondary, action] = dc.rows;
+        assert.equal(title, ['START HERE', 'LIGHT CHECK', 'QUICK FIX'][panel]);
+        assert.ok(topic && primary && secondary && action.startsWith('START'));
+        unique.add(title + ' ' + topic);
+        keys.onNextPage();
+      }
+      keys.onSelect();
+    }
+    assert.equal(unique.size, 18);
+    assert.equal(mock.gps, null);
+    assert.equal(mock.sensor, null);
+    keys.onPreviousPage();
+    assert.equal(view.guide.name(), 'Street at dusk');
+    keys.onSelect();
+    keys.onBack();
+    assert.ok(view.guide.active);
+    assert.equal(view.guide.panel, 0);
+    keys.onBack();
+    assert.equal(view.guide.active, false);
+    view.onUpdate(dc);
+    assert.match(dc.rows.join(' '), /Get GPS/);
+    keys.onMenu();
+    assert.equal(view.guide.name(), 'Street at dusk');
+    keys.onMenu();
+    assert.equal(keys.onBack(), false);
+    view.onHide();
+  });
+
   test(size + 'px round screen, weather, compass fallback and fix expiry', () => {
     const {mock, fix, FieldlightApp, Time, run} = boot();
     const dc = display(size);
@@ -164,3 +205,38 @@ for (const size of [260, 280]) {
     view.onHide();
   });
 }
+
+test('guide preserves timing and weather selections and releases the compass', () => {
+  const {mock, fix, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+  mock.position = fix(37.77, -122.42, mock.epoch);
+  mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+  const [view, keys] = new FieldlightApp().getInitialView();
+  view.onShow();
+  assert.equal(typeof mock.sensor, 'function');
+  keys.onMenu();
+  assert.equal(mock.sensor, null);
+  keys.onBack();
+  assert.equal(typeof mock.sensor, 'function');
+  for (const [page, selection] of [[1, 'windowIndex'], [2, 'forecastIndex']]) {
+    keys.onNextPage();
+    keys.onSelect();
+    const prior = view[selection];
+    keys.onMenu();
+    keys.onNextPage();
+    keys.onSelect();
+    keys.onMenu();
+    assert.equal(view.page, page);
+    assert.equal(view[selection], prior);
+    assert.equal(mock.sensor, null);
+  }
+  keys.onBack();
+  keys.onMenu();
+  mock.epoch += 3601;
+  mock.tick();
+  assert.equal(view.guide.active, true);
+  keys.onBack();
+  assert.equal(view.coords, null);
+  assert.equal(mock.sensor, null);
+  view.onHide();
+});

@@ -11,6 +11,7 @@ class FieldView extends WatchUi.View {
     var windowIndex as Number = 0;
     var forecastIndex as Number = 0;
     var weather as FieldWeather;
+    var guide as FieldGuide;
     var location as Position.Location?;
     var coords as Array?;
     var fixTime;
@@ -31,6 +32,7 @@ class FieldView extends WatchUi.View {
         View.initialize();
         timer = new Timer.Timer();
         weather = new FieldWeather();
+        guide = new FieldGuide();
     }
 
     function onShow() {
@@ -56,7 +58,7 @@ class FieldView extends WatchUi.View {
     }
 
     function compass() {
-        var needed = visible && page == 0 && coords != null;
+        var needed = visible && !guide.active && page == 0 && coords != null;
         if (listening == needed) { return; }
         listening = needed;
         heading = null;
@@ -147,13 +149,39 @@ class FieldView extends WatchUi.View {
             sun = Solar.position(now, here[0], here[1]);
             upcoming = Solar.nextEvent(now, schedule);
         }
-        if (page == 2) {
+        if (page == 2 && !guide.active) {
             weather.refresh(now, location);
             if (forecastIndex > weather.hours.size()) { forecastIndex = 0; }
         }
     }
 
-    function changePage(step) {
+    // Overlay the guide so a quick lookup preserves the selected forecast or
+    // light window. Returning refreshes time-dependent data before redrawing.
+    function showGuide() {
+        guide.toggle();
+        guideChanged();
+    }
+
+    function backFromGuide() {
+        guide.back();
+        guideChanged();
+    }
+
+    function guideChanged() {
+        if (!guide.active) {
+            now = Time.now().value();
+            updateData();
+        }
+        compass();
+        WatchUi.requestUpdate();
+    }
+
+    function changePage(step as Number) {
+        if (guide.active) {
+            guide.move(step);
+            WatchUi.requestUpdate();
+            return;
+        }
         page = (page + step + 3) % 3;
         now = Time.now().value();
         forecastIndex = 0;
@@ -164,7 +192,9 @@ class FieldView extends WatchUi.View {
     }
 
     function select() {
-        if (page == 2) {
+        if (guide.active) {
+            guide.advance();
+        } else if (page == 2) {
             forecastIndex = (forecastIndex + 1) % (weather.hours.size() + 1);
         } else if (page == 1 && coords != null) {
             windowIndex = (windowIndex + 1) % 4;

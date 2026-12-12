@@ -23,17 +23,17 @@ function translate(path) {
       }
       body = body.replace(/^    var (\w+);/gm, '    var $1 = null;');
       return 'function ' + name + '(...args){' + body +
-        '\nconst self = {' + props + '}; initialize(...args); return self; }';
+        '\nconst self = {' + props + '}; self.initialize?.(...args); return self; }';
     });
 }
 
 export function application() {
-  return [read('mock-garmin.js'), ...['Solar', 'FieldWeather', 'FieldScreen',
+  return [read('mock-garmin.js'), ...['Solar', 'FieldWeather', 'FieldGuide', 'FieldScreen',
     'FieldView', 'FieldlightApp'].map(translate)].join('\n');
 }
 
 export function cases() {
-  const code = portable(read('SolarTests.mc') + '\n' + read('WeatherTests.mc'));
+  const code = portable(['SolarTests.mc', 'WeatherTests.mc', 'GuideTests.mc'].map(read).join('\n'));
   const names = [...code.matchAll(/^function (\w+Test)\(/gm)].map(m => m[1]);
   return code + '\n[' + names + '].map(fn => [fn.name,fn(null)])';
 }
