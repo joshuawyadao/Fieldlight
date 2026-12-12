@@ -1,12 +1,16 @@
 # Fieldlight
 
-A button-operated Connect IQ photography assistant for the [47 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar47mm/) and [51 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar51mm/) fēnix 8 Solar. Keep the camera in hand, find the light, see when it changes and check the forecast.
+A button-operated Connect IQ photography assistant for the [47 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar47mm/) and [51 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar51mm/) fēnix 8 Solar. Find the light, check the forecast or look up a starting exposure without taking out a phone.
+
+**Back at the Mac?** Follow the [first watch test](docs/First-Test.md). Run `make ready` in this folder to check the project, generate the preview and build any installed Solar sizes.
 
 ## Try it
 
 Run `make preview` in this folder with Node.js 20 or later, then open `build/Fieldlight.html`. The example uses San Francisco on December 12, 2026. It runs the watch’s solar math, button handlers and drawing code with simulated GPS, compass and weather data. Browser fonts approximate the watch.
 
 Try **16:35** and aim at **165°** for side light from the right. Change the heading to **240°** for backlight. Press DOWN for the evening windows, START for tomorrow morning, then DOWN for weather.
+
+Tap **Guide · Hold UP** in the preview, or hold UP. Press DOWN for Walking portrait. START shows the light check, then the quick fix for motion blur. These are the same cards the watch uses.
 
 ## On a shoot
 
@@ -19,6 +23,16 @@ Hold the watch level with its 12 o’clock edge pointing from the camera toward 
 | Weather | Condition, cloud cover, precipitation chance, wind and the observation’s age and distance when available. | Cycle up to three upcoming forecast hours and back to current conditions. |
 
 **DOWN** moves forward. **UP** moves backward. Both wrap. **BACK** goes to Light, then exits from Light. LIGHT keeps its system function. No touch or phone interaction is required for navigation.
+
+### Shooting guide and quick fixes
+
+From any page, [hold UP to invoke MENU](https://developer.garmin.com/connect-iq/user-experience-guidelines/designing-workflows-and-interactions/). This opens the guide even without GPS or weather.
+
+- **UP / DOWN** switch between backlit portrait, walking portrait, group portrait, open shade, bright midday and street at dusk. The selected panel stays open so you can compare situations.
+- **START** cycles from starting settings to a lighting check, a quick fix and back to settings.
+- **BACK** returns from a tip or fix to settings. BACK from settings closes the guide. Holding UP again closes it directly. The last situation stays selected until the app exits. The compass pauses while the guide is open.
+
+Settings are examples. Set shutter and aperture on the camera, use its meter and check the image. Auto ISO has limits. In bright light, use a faster shutter or smaller aperture if the camera is already at its lowest ISO. The fixed midday example assumes full sun. Adapt the aperture to the lens. AF-S locks focus for a stationary subject and AF-C tracks changing distance. See [Fujifilm's focus guide](https://app.fujifilm-dsc.com/en-int/manual/x-t4/taking_photo/autofocus/index.html) and [Nikon's motion guidance](https://www.nikonusa.com/learn-and-explore/c/tips-and-techniques/capturing-or-freezing-motion-in-photos).
 
 ### What the readings mean
 
@@ -35,7 +49,8 @@ Hold the watch level with its 12 o’clock edge pointing from the camera toward 
 
 ## Checks
 
-- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather data and gaps, seasonal crossings, date changes, GPS lifecycle and navigation at both round screen sizes.
+- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather data and gaps, seasonal crossings, date changes, GPS lifecycle, all 18 guide cards and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
+- `make ready` runs check, preview and smoke, then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. No profile produces an offline-only report. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
-- With the profiles installed, run `make simulator`. Once it opens, run `make test47` and/or `make test51` to execute the Monkey C tests in Garmin’s simulator.
+- With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.
 - Before relying on the app in the field, check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK on the watch. The browser and generic compiler cannot verify these hardware behaviors.
