@@ -1,0 +1,41 @@
+// Loaded only in the isolated test context and the standalone preview.
+Number.prototype.toNumber = function () { return Math.trunc(this); };
+Number.prototype.format = function () { return String(this).padStart(2, '0'); };
+String.prototype.equals = function (other) { return String(this) === other; };
+Array.prototype.size = function () { return this.length; };
+Array.prototype.add = Array.prototype.push;
+Array.prototype.remove = function (value) { this.splice(this.indexOf(value), 1); };
+
+const mock = { epoch: 0, offset: 0, position: null, sensor: null, gps: null, current: null, hours: [] };
+const Time = {
+  now: () => new Time.Moment(mock.epoch),
+  Moment: class { constructor(at) { this.value = () => at; } }
+};
+const Gregorian = {
+  info(moment) {
+    const date = new Date((moment.value() + mock.offset) * 1000);
+    return { hour: date.getUTCHours(), min: date.getUTCMinutes(),
+      month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+  }
+};
+const Timer = { Timer: class {
+  start(callback) { mock.tick = callback; }
+  stop() { mock.tick = null; }
+}};
+const WatchUi = { requestUpdate() {} };
+const View = { initialize() {} }, BehaviorDelegate = View, AppBase = View;
+const Sensor = { enableSensorEvents(fn) { mock.sensor = fn; } };
+const Position = {
+  getInfo: () => mock.position, QUALITY_LAST_KNOWN: 1, QUALITY_POOR: 2,
+  LOCATION_DISABLE: 2, LOCATION_ONE_SHOT: 0,
+  enableLocationEvents(type, fn) { mock.gps = fn; }
+};
+function fix(lat, lon, at) {
+  return { when: new Time.Moment(at), accuracy: 4, position: {
+    toDegrees: () => [lat, lon], toRadians: () => [lat * Solar.RAD, lon * Solar.RAD]
+  }};
+}
+const System = { getDeviceSettings: () => ({ distanceUnits: 1 }), UNIT_STATUTE: 1 };
+const Weather = { getCurrentConditions: () => mock.current, getHourlyForecast: () => mock.hours };
+const Graphics = { COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
+  FONT_XTINY: 14, FONT_TINY: 16, FONT_SMALL: 19, FONT_MEDIUM: 23, FONT_LARGE: 31 };

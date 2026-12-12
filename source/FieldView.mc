@@ -1,0 +1,180 @@
+import Toybox.Math;
+import Toybox.Lang;
+import Toybox.Position;
+import Toybox.Sensor;
+import Toybox.Time;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+class FieldView extends WatchUi.View {
+    var page = 0;
+    var windowIndex = 0;
+    var forecastIndex = 0;
+    var weather as FieldWeather;
+    var location;
+    var coords as Array?;
+    var fixTime;
+    var seeking;
+    var failed = false;
+    var heading;
+    var listening = false;
+    var visible = false;
+    var timer;
+    var now;
+    var minute;
+    var day;
+    var sun as Array?;
+    var schedule as Array<Array>?;
+    var upcoming as Array?;
+
+    function initialize() {
+        View.initialize();
+        timer = new Timer.Timer();
+        weather = new FieldWeather();
+    }
+
+    function onShow() {
+        visible = true;
+        now = Time.now().value();
+        // Reuse only a timestamped recent fix. Never persist the shoot location.
+        if (location == null) {
+            var info = Position.getInfo();
+            if (info != null && info.accuracy >= Position.QUALITY_LAST_KNOWN) {
+                acceptFix(info);
+            }
+        }
+        updateData();
+        compass();
+        timer.start(method(:tick), 5000, true);
+    }
+
+    function onHide() {
+        visible = false;
+        timer.stop();
+        cancelFix();
+        compass();
+    }
+
+    function compass() {
+        var needed = visible && page == 0 && coords != null;
+        if (listening == needed) { return; }
+        listening = needed;
+        heading = null;
+        if (needed) {
+            Sensor.enableSensorEvents(method(:onHeading));
+        } else {
+            Sensor.enableSensorEvents(null);
+        }
+    }
+
+    function onHeading(info as Sensor.Info) as Void {
+        if (!listening) { return; }
+        var degrees = info.heading == null ? null :
+            Math.round(info.heading / Solar.RAD).toNumber();
+        if (degrees != heading) {
+            heading = degrees;
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function cancelFix() {
+        if (seeking != null) {
+            Position.enableLocationEvents(Position.LOCATION_DISABLE, null);
+            seeking = null;
+        }
+    }
+
+    function acceptFix(info) {
+        if (info.position == null || info.when == null) { return false; }
+        var stamp = info.when.value();
+        var age = now - stamp;
+        if (age < -60 || age >= 3600 || (seeking != null && age > 120)) {
+            return false;
+        }
+        location = info.position;
+        coords = location.toDegrees();
+        fixTime = stamp;
+        day = null;
+        return true;
+    }
+
+    function onFix(info as Position.Info) as Void {
+        if (!visible || seeking == null) { return; }
+        now = Time.now().value();
+        failed = info == null || info.accuracy < Position.QUALITY_POOR || !acceptFix(info);
+        cancelFix();
+        updateData();
+        compass();
+        WatchUi.requestUpdate();
+    }
+
+    function tick() as Void {
+        now = Time.now().value();
+        if (seeking != null && now - seeking >= 60) {
+            cancelFix();
+            failed = true;
+        }
+        if (minute != (now / 60).toNumber() ||
+            (upcoming != null && now >= upcoming[0])) {
+            updateData();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function updateData() {
+        minute = (now / 60).toNumber();
+        if (coords != null && (now - fixTime >= 3600 || fixTime > now + 60)) {
+            coords = null;
+            location = null;
+            day = null;
+            upcoming = null;
+            compass();
+        }
+        if (coords != null) {
+            var current = Solar.dayIndex(now, coords[1]);
+            if (day != current) {
+                day = current;
+                var today = Solar.windows(day, coords[0], coords[1]);
+                var tomorrow = Solar.windows(day + 1, coords[0], coords[1]);
+                schedule = [today[0], today[1], tomorrow[0], tomorrow[1]];
+                // Keep an open page on the same event across solar midnight.
+                if (windowIndex >= 2) { windowIndex -= 2; }
+            }
+            sun = Solar.position(now, coords[0], coords[1]);
+            upcoming = Solar.nextEvent(now, schedule);
+        }
+        if (page == 2) {
+            weather.refresh(now, location);
+            if (forecastIndex > weather.hours.size()) { forecastIndex = 0; }
+        }
+    }
+
+    function changePage(step) {
+        page = (page + step + 3) % 3;
+        now = Time.now().value();
+        forecastIndex = 0;
+        updateData();
+        windowIndex = upcoming == null ? 0 : upcoming[2];
+        compass();
+        WatchUi.requestUpdate();
+    }
+
+    function select() {
+        if (page == 2) {
+            forecastIndex = (forecastIndex + 1) % (weather.hours.size() + 1);
+        } else if (page == 1 && coords != null) {
+            windowIndex = (windowIndex + 1) % 4;
+        } else if (seeking == null) {
+            failed = false;
+            seeking = Time.now().value();
+            Position.enableLocationEvents(Position.LOCATION_ONE_SHOT, method(:onFix));
+        } else {
+            cancelFix();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc) {
+        FieldScreen.draw(dc, self);
+    }
+}

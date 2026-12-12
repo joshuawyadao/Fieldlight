@@ -1,0 +1,8 @@
+/bin/
+/build/
+*.der
+*.pem
+*.prg
+*.iq
+*.prg.debug.xml
+.DS_Store
