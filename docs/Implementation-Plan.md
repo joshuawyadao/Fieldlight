@@ -11,10 +11,14 @@ Prepare Fieldlight for a public first release of its source code, preserving the
 
 - [x] Check the source history, project inventory, attribution, ignore rules and baseline test suite.
 - [x] Replace workstation-specific setup with portable configuration. Test the offline preview and both Solar targets when the profiles are present.
-- [ ] Prepare README.md, public first-test instructions, contribution and security guidance, and feature branch instructions.
+- [x] Prepare README.md, public first-test instructions, contribution and security guidance, and feature branch instructions.
 - [x] Add an automated CI Verify check for tests and preview generation with read-only access.
-- [ ] Run local checks and audit every commit, including credentials, generated artifacts and private paths, before publishing.
-- [ ] Configure the GitHub repository and protections. Import the audited history, confirm the checks and verify main and feature branch behavior.
+- [x] Run local checks and audit every commit, including credentials, generated artifacts and private paths, before publishing.
+- [x] Configure the empty public repository and verify the active rules for main and feature branches.
+
+## Publication checks
+
+For the initial import, compare the remote main commit with the audited local commit. Check that the [main rules](https://github.com/joshuawyadao/Fieldlight/rules/29510652) are active and that [CI Verify](https://github.com/joshuawyadao/Fieldlight/actions/workflows/ci.yml) passes on main and the first feature branch. Follow [Contributing](../CONTRIBUTING.md) for subsequent changes.
 
 ## Open questions
 

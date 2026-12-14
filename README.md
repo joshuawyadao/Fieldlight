@@ -2,11 +2,30 @@
 
 A button-operated Connect IQ photography assistant for the [47 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar47mm/) and [51 mm](https://developer.garmin.com/connect-iq/device-reference/fenix8solar51mm/) fēnix 8 Solar. Find the light, check the forecast or look up a starting exposure without taking out a phone.
 
-**Back at the Mac?** Follow the [first watch test](docs/First-Test.md). Run `make ready` in this folder to check the project, generate the preview and build any installed Solar sizes.
+[![Fieldlight checks](https://github.com/joshuawyadao/Fieldlight/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joshuawyadao/Fieldlight/actions/workflows/ci.yml)
+
+<p align="center">
+  <img src="docs/images/light.png" width="23%" alt="Sun at 238 degrees with side light from the right and 17 minutes to sunset">
+  <img src="docs/images/timing.png" width="23%" alt="Dusk golden hour from 16:10 to 17:09 and blue hour to 17:20">
+  <img src="docs/images/weather.png" width="23%" alt="Partly cloudy, 10 percent chance of precipitation and 8 mph wind">
+  <img src="docs/images/guide.png" width="23%" alt="Walking portrait starting point of 1/500 second, f/4 and Auto ISO">
+</p>
+
+*Light, Timing, Weather and the shooting guide in the browser preview with simulated readings.*
+
+Fieldlight is an independent prototype. It builds for both Solar case sizes. Compass alignment, outdoor readability and button behavior still need [testing on a watch](docs/First-Test.md).
 
 ## Try it
 
-Run `make preview` in this folder with Node.js 20 or later, then open `build/Fieldlight.html`. The example uses San Francisco on December 12, 2026. It runs the watch’s solar math, button handlers and drawing code with simulated GPS, compass and weather data. Browser fonts approximate the watch.
+For the offline tests and interactive preview, install Node.js 20 or later and GNU Make. You can try the app without a Garmin account, SDK or signing key.
+
+```sh
+git clone https://github.com/joshuawyadao/Fieldlight.git
+cd Fieldlight
+make check preview
+```
+
+Open `build/Fieldlight.html` in a browser. The example uses San Francisco on December 12, 2026. It runs the watch’s solar math, button handlers and drawing code with simulated GPS, compass and weather data. Browser fonts approximate the watch.
 
 Try **16:35** and aim at **165°** for side light from the right. Change the heading to **240°** for backlight. Press DOWN for the evening windows, START for tomorrow morning, then DOWN for weather.
 
@@ -42,10 +61,16 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ## Build and install
 
-1. In [Garmin SDK Manager](https://developer.garmin.com/connect-iq/connect-iq-basics/getting-started/), sign in with Garmin Connect. On the Devices tab download the fēnix 8 **Solar** profile for your case size. A generic SDK download alone lacks these device definitions.
-2. This workspace uses Connect IQ SDK 9.3.1 and a local testing key outside Git. Elsewhere, set `SDK_HOME` to the unpacked SDK directory and `KEY` to your private DER developer key. Garmin’s Monkey C extension can generate a developer key. The Makefile expects Java and macOS or Linux.
-3. Run `make solar47` or `make solar51`. The corresponding output is `build/47mm/FLight.prg` or `build/51mm/FLight.prg`. If the compiler reports an invalid device ID, verify the matching profile finished downloading under the same user account.
-4. Use [Garmin’s sideload instructions](https://developer.garmin.com/connect-iq/connect-iq-basics/your-first-app/). Transfer only the matching release file to `GARMIN/APPS` over USB, disconnect and open Fieldlight from Apps. Keep the signing key private. Never install files from `build/generic` or `build/tests`.
+1. On macOS or Linux, install Java and the [Garmin Connect IQ SDK](https://developer.garmin.com/connect-iq/connect-iq-basics/getting-started/). In SDK Manager, sign in and download the fēnix 8 **Solar** device profile matching your case size. Fieldlight has been compiled with SDK 9.3.1.
+2. Generate your own DER developer key using the Monkey C extension and keep it outside the checkout. Create an ignored file named `local.mk` beside the Makefile. Substitute your own absolute paths, without quotes, even for paths containing spaces.
+
+   ```makefile
+   SDK_HOME := /path/to/connectiq-sdk
+   KEY := /path/outside/the/checkout/developer_key.der
+   ```
+
+3. Run `make ready` for the checks and installed profiles, or `make solar47` or `make solar51` for one release. Look for `build/47mm/FLight.prg` or `build/51mm/FLight.prg`. If the compiler reports an invalid device ID, check the matching profile under the same user account.
+4. Follow the [first watch test](docs/First-Test.md) and [Garmin’s sideload instructions](https://developer.garmin.com/connect-iq/connect-iq-basics/your-first-app/). Copy only the matching release to `GARMIN/APPS` over USB, disconnect and open Fieldlight from Apps. Never install files from `build/generic` or `build/tests`.
 
 ## Checks
 
@@ -54,3 +79,9 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
 - With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.
 - Before relying on the app in the field, check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK on the watch. The browser and generic compiler cannot verify these hardware behaviors.
+
+## Development
+
+Use a separate `feature/<topic>` branch for each change. Read [Contributing](CONTRIBUTING.md) for the checks and pull request process. Report sensitive issues through [private vulnerability reporting](SECURITY.md).
+
+No open-source license has been selected for this repository.

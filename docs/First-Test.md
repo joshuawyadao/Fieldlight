@@ -4,7 +4,7 @@ The question for this test is whether you can spot the answer in one glance and 
 
 ## On the Mac
 
-1. Open Garmin SDK Manager. In this workspace the app is at `../../work/SdkManager.app` relative to this project. [Sign in to Garmin Connect](https://developer.garmin.com/connect-iq/connect-iq-basics/getting-started/) there. In **Devices**, download only your fēnix 8 **Solar** case size. The compiler and test key are already in this workspace.
+1. Follow the [build setup](../README.md#build-and-install) to install the Connect IQ SDK, download your fēnix 8 **Solar** profile and configure `local.mk` with your own signing key. The [browser preview](../README.md#try-it) works without these steps.
 2. From the Fieldlight folder run `make ready`. Look for the release path matching your watch. An **Offline only** message means no device file was built. If one size is installed, a warning about the other model can remain.
 3. Run `make simulator`. Wait for the simulator to open, then use the commands for your model in order. Check its test report for failures before loading the interactive app.
 
