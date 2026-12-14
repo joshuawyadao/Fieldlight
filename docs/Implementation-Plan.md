@@ -10,9 +10,9 @@ Prepare Fieldlight for a public first release of its source code, preserving the
 ## Action items
 
 - [x] Check the source history, project inventory, attribution, ignore rules and baseline test suite.
-- [ ] Replace workstation-specific setup with portable configuration. Test the offline preview and both Solar targets when the profiles are present.
+- [x] Replace workstation-specific setup with portable configuration. Test the offline preview and both Solar targets when the profiles are present.
 - [ ] Prepare README.md, public first-test instructions, contribution and security guidance, and feature branch instructions.
-- [ ] Add an automated CI Verify check for tests and preview generation with read-only access.
+- [x] Add an automated CI Verify check for tests and preview generation with read-only access.
 - [ ] Run local checks and audit every commit, including credentials, generated artifacts and private paths, before publishing.
 - [ ] Configure the GitHub repository and protections. Import the audited history, confirm the checks and verify main and feature branch behavior.
 

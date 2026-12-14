@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { devicesDirectory, installedSizes, planBuilds, runReady } from '../tools/ready.mjs';
 
 test('checks both official Solar profiles and treats incomplete downloads as missing', () => {
@@ -70,4 +74,37 @@ test('tries each installed size and reports only the build that succeeded', () =
   assert.deepEqual(calls, ['solar47', 'solar51']);
   assert.doesNotMatch(output.join(' '), /47mm\/FLight/);
   assert.match(output.join(' '), /51mm\/FLight/);
+});
+
+test('SDK commands read ignored local.mk and preserve paths containing spaces', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'Fieldlight build test '));
+  try {
+    const sdk = join(directory, 'Garmin SDK');
+    const key = join(directory, 'Signing key.der');
+    const argsFile = join(directory, 'compiler args.txt');
+    mkdirSync(join(sdk, 'bin'), {recursive: true});
+    const compiler = join(sdk, 'bin', 'monkeyc');
+    writeFileSync(compiler, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$FIELDLIGHT_TEST_ARGS"\n', {mode: 0o755});
+    writeFileSync(key, 'test-only key placeholder');
+    const project = fileURLToPath(new URL('../', import.meta.url));
+    writeFileSync(join(directory, 'Makefile'), readFileSync(join(project, 'Makefile')));
+    writeFileSync(join(directory, 'local.mk'), `SDK_HOME := ${sdk}\nKEY := ${key}\n`);
+    const run = (target, variables = []) => spawnSync('make', [target, ...variables], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {...process.env, FIELDLIGHT_TEST_ARGS: argsFile}
+    });
+    const smoke = run('smoke');
+    assert.equal(smoke.status, 0, smoke.stderr);
+    const args = readFileSync(argsFile, 'utf8').split('\n');
+    assert.equal(args.filter(arg => arg === key).length, 2);
+    const badSdk = run('smoke', ['SDK_HOME=']);
+    assert.notEqual(badSdk.status, 0);
+    assert.match(badSdk.stderr, /Connect IQ SDK missing/);
+    const badKey = run('smoke', ['KEY=']);
+    assert.notEqual(badKey.status, 0);
+    assert.match(badKey.stderr, /Developer signing key missing/);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
 });

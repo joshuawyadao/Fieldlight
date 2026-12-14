@@ -1,0 +1,37 @@
+name: Fieldlight
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: CI Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the topic branch
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'feature/')
+        run: |
+          echo "::error::Start changes on a feature/<topic> branch. See CONTRIBUTING.md."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run the offline suite and generate the watch preview
+        run: make check preview
+      - name: Check the generated preview
+        run: |
+          test -s build/Fieldlight.html
+          grep -Fq 'function FieldlightApp(' build/Fieldlight.html
+          grep -Fq 'function FieldGuide(' build/Fieldlight.html

@@ -1,18 +1,38 @@
-# Paths are overrideable for a separate SDK Manager installation.
-SDK_HOME ?= ../../work/sdk
-KEY ?= ../../work/local-dev.der
+# Keep machine-specific SDK and signing key paths in ignored local.mk.
+SDK_HOME ?=
+KEY ?=
 NODE ?= $(if $(NVM_BIN),$(NVM_BIN)/node,node)
+-include local.mk
+
 COMPILER = JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" "$(SDK_HOME)/bin/monkeyc" -f monkey.jungle -y "$(KEY)" -l 1 -w
 
-.PHONY: check preview smoke ready solar47 solar51 test47 test51 run47 run51 simulator
+.PHONY: check preview smoke ready solar47 solar51 test47 test51 run47 run51 simulator check-sdk check-key check-runner
 check:
 	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs
 
 preview:
 	"$(NODE)" tools/preview.mjs
 
+check-sdk:
+	@if [ -z "$(SDK_HOME)" ] || [ ! -x "$(SDK_HOME)/bin/monkeyc" ]; then \
+		echo "Connect IQ SDK missing. Set SDK_HOME to the SDK directory in ignored local.mk or pass SDK_HOME=... to make." >&2; \
+		exit 1; \
+	fi
+
+check-key: check-sdk
+	@if [ -z "$(KEY)" ] || [ ! -f "$(KEY)" ]; then \
+		echo "Developer signing key missing. Set KEY to a local .der file in ignored local.mk or pass KEY=... to make." >&2; \
+		exit 1; \
+	fi
+
+check-runner: check-sdk
+	@if [ ! -x "$(SDK_HOME)/bin/monkeydo" ]; then \
+		echo "Garmin simulator runner missing from SDK_HOME/bin/monkeydo." >&2; \
+		exit 1; \
+	fi
+
 # Generic compiler checks only. These files must never be sideloaded.
-smoke:
+smoke: check-key
 	mkdir -p build/generic
 	$(COMPILER) -r -o build/generic/compile-only.prg
 	$(COMPILER) -t -o build/generic/tests-only.prg
@@ -25,20 +45,20 @@ ready:
 	@echo "Offline checks, preview and generic Garmin compilation passed."
 	"$(NODE)" tools/ready.mjs "$(MAKE)"
 
-solar47 solar51:
+solar47 solar51: check-key
 	mkdir -p build/$(@:solar%=%)mm
 	$(COMPILER) -d fenix8solar$(@:solar%=%)mm -r -o build/$(@:solar%=%)mm/FLight.prg
 
-simulator:
+simulator: check-sdk
 	"$(SDK_HOME)/bin/connectiq"
 
 # Load the interactive app into an already-running simulator, separate from tests.
-run47 run51:
+run47 run51: check-key check-runner
 	mkdir -p build/simulator
 	$(COMPILER) -d fenix8solar$(@:run%=%)mm -o build/simulator/Demo$(@:run%=%).prg
 	"$(SDK_HOME)/bin/monkeydo" build/simulator/Demo$(@:run%=%).prg fenix8solar$(@:run%=%)mm
 
-test47 test51:
+test47 test51: check-key check-runner
 	mkdir -p build/tests
 	$(COMPILER) -d fenix8solar$(@:test%=%)mm -t -o build/tests/Test$(@:test%=%).prg
 	"$(SDK_HOME)/bin/monkeydo" build/tests/Test$(@:test%=%).prg fenix8solar$(@:test%=%)mm -t

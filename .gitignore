@@ -1,8 +1,33 @@
+# Connect IQ builds, simulator output and generated previews
 /bin/
 /build/
-*.der
-*.pem
 *.prg
 *.iq
 *.prg.debug.xml
+*.debug.xml
+*.fit
+*.log
+
+# Signing material, personal configuration and local Garmin installations
+/local.mk
+.env
+.env.*
+*.der
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+/developer_key*
+/sdk/
+/Sdks/
+/Devices/
+/Fonts/
+/work/
+*.dmg
+
+# Editor, dependency and operating system files
+.vscode/
+.idea/
+node_modules/
 .DS_Store
