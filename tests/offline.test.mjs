@@ -237,6 +237,61 @@ for (const size of [260, 280]) {
   });
 }
 
+test('UP taps page once, holds toggle once, and native MENU still works', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  const menu = run('({getKey: () => WatchUi.KEY_MENU})');
+  view.onShow();
+  // Both Solar profiles send the page callback just before key release.
+  keys.onKeyPressed(up);
+  assert.equal(mock.delay, 600);
+  mock.millis += 599;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(mock.oneShot, null);
+  assert.equal(view.page, 2);
+  assert.equal(view.guide.active, false);
+
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+  mock.millis += 2400;
+  keys.onMenu();
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, true);
+  assert.equal(view.guide.scene, 0);
+  // The release can arrive before the timer callback gets scheduled.
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false);
+  assert.equal(view.page, 2);
+
+  keys.onKeyPressed(up);
+  keys.onMenu();
+  mock.millis += 1000;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, true);
+  keys.onKeyPressed(menu);
+  keys.onMenu();
+  keys.onKeyReleased(menu);
+  assert.equal(view.guide.active, false);
+  keys.onPreviousPage();
+  assert.equal(view.page, 1);
+  assert.equal(typeof mock.tick, 'function');
+  keys.onKeyPressed(up);
+  const delayed = mock.oneShot;
+  view.onHide();
+  assert.equal(mock.oneShot, null);
+  delayed();
+  assert.equal(view.guide.active, false);
+});
+
 test('guide preserves timing and weather selections and releases the compass', () => {
   const {mock, fix, FieldlightApp, run} = boot();
   mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;

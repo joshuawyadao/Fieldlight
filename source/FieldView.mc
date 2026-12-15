@@ -2,6 +2,7 @@ import Toybox.Math;
 import Toybox.Lang;
 import Toybox.Position;
 import Toybox.Sensor;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -22,6 +23,10 @@ class FieldView extends WatchUi.View {
     var listening = false;
     var visible = false;
     var timer as Timer.Timer;
+    const HOLD_MS = 600;
+    var upTimer as Timer.Timer;
+    var upSince;
+    var upHandled = false;
     var now;
     var minute;
     var day;
@@ -32,6 +37,7 @@ class FieldView extends WatchUi.View {
     function initialize() {
         View.initialize();
         timer = new Timer.Timer();
+        upTimer = new Timer.Timer();
         weather = new FieldWeather();
         guide = new FieldGuide();
     }
@@ -53,6 +59,7 @@ class FieldView extends WatchUi.View {
 
     function onHide() {
         visible = false;
+        endUp();
         timer.stop();
         cancelFix();
         compass();
@@ -169,9 +176,45 @@ class FieldView extends WatchUi.View {
         }
     }
 
+    // The Solar simulator sends PreviousPage just before releasing UP, even
+    // for a long press. Let only the first action for this press take effect.
+    function beginUp() {
+        if (!visible || upSince != null) { return; }
+        upSince = System.getTimer();
+        upHandled = false;
+        upTimer.start(method(:heldUp), HOLD_MS, false);
+    }
+
+    function endUp() {
+        if (upSince != null) {
+            upTimer.stop();
+            upSince = null;
+        }
+    }
+
+    function heldUp() as Void {
+        if (upSince != null) { showGuide(); }
+    }
+
+    function previousPage() {
+        if (upSince != null) {
+            if (upHandled) { return; }
+            if (System.getTimer() - upSince >= HOLD_MS) {
+                showGuide();
+                return;
+            }
+            upHandled = true;
+        }
+        changePage(-1);
+    }
+
     // Overlay the guide so a quick lookup preserves the selected forecast or
     // light window. Returning refreshes time-dependent data before redrawing.
     function showGuide() {
+        if (upSince != null) {
+            if (upHandled) { return; }
+            upHandled = true;
+        }
         guide.toggle();
         guideChanged();
     }
