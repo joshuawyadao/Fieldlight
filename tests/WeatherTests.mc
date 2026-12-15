@@ -67,15 +67,18 @@ function weatherStaleBoundaryAndBadClockTest(logger) {
     Test.assert(!weather.isStale);
     Test.assert(!weather.isRemote);
     Test.assertEqual(weather.wind, "0 mph");
+    Test.assert(!weather.isOld);
 
     weather.applyData(10000, [0, 0.0, null, 0, 0, 6399],
         [], 40233.7, true);
     Test.assert(weather.isStale);
     Test.assert(weather.isRemote);
+    Test.assert(weather.isOld);
 
     weather.applyData(10000, [0, 0.0, null, 0, 0, 10001],
         [], null, true);
     Test.assertEqual(weather.age, "Age unknown");
     Test.assert(weather.isStale);
+    Test.assert(!weather.isOld);
     return true;
 }

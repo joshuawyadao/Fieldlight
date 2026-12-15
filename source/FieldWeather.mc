@@ -13,6 +13,7 @@ class FieldWeather {
     var age;
     var distance;
     var isStale;
+    var isOld;
     var isRemote;
     var hours as Array<Array> = [];
 
@@ -28,6 +29,7 @@ class FieldWeather {
         age = "Age unknown";
         distance = "Site unknown";
         isStale = true;
+        isOld = false;
         isRemote = false;
         hours = [];
     }
@@ -90,7 +92,8 @@ class FieldWeather {
                 } else {
                     age = (minutes / 60).toNumber().toString() + " hr ago";
                 }
-                isStale = elapsed > 3600 || current[0] == null ||
+                isOld = elapsed > 3600;
+                isStale = isOld || current[0] == null ||
                     condition.equals("No weather");
             }
         }

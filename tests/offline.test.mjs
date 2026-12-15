@@ -97,11 +97,17 @@ test('GPS timeout, retry, heading release, midnight, weather access and exit', (
 // The SDK simulator and real hardware are still needed for exact font metrics.
 function display(size) {
   const rows = [];
+  const styles = [];
+  let color;
   return {
-    rows, getWidth: () => size, getFontHeight: n => n * 1.15,
+    rows, styles, getWidth: () => size, getFontHeight: n => n * 1.15,
     getTextWidthInPixels: (text, n) => text.length * n * 0.58,
-    setColor() {}, setPenWidth() {}, drawLine() {}, fillCircle() {},
-    clear() { rows.length = 0; },
+    setColor(ink, background) {
+      color = ink;
+      if (background !== -1) assert.equal(background, 0);
+    },
+    setPenWidth() {}, drawLine() {}, fillCircle() {},
+    clear() { rows.length = styles.length = 0; },
     drawText(x, y, font, text) {
       const height = this.getFontHeight(font);
       const width = this.getTextWidthInPixels(text, font);
@@ -110,11 +116,64 @@ function display(size) {
       assert.ok(Math.hypot(width / 2, edge) <= size / 2, text);
       assert.doesNotMatch(text, /NaN|undefined|null/);
       rows.push(text);
+      styles.push({color, font});
     }
   };
 }
 
 for (const size of [260, 280]) {
+  test(size + 'px stale, remote and incomplete weather lead with a warning, including forecasts', () => {
+    const {FieldlightApp, FieldScreen, mock, run} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00Z') / 1000;
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(size);
+    view.onShow();
+    keys.onPreviousPage();
+    const hours = run('[[mock.epoch + 3600, 95, 90, 5, 90]]');
+    for (const [age, distance, warning] of [
+      [3600, 40233.6, null], [3601, 1000, 'OLD DATA'], [30, 149000, 'FAR SITE'],
+      [null, null, 'VERIFY'], [-1, 1000, 'VERIFY'], [7200, 149000, 'FAR SITE']
+    ]) {
+      const observed = age === null ? null : mock.epoch - age;
+      view.weather.applyData(mock.epoch, [6, 15, 270, 98, 80, observed], hours, distance, true);
+      for (const future of [false, true]) {
+        view.onUpdate(dc);
+        assert.equal(dc.rows[0], warning ?? (future ? 'FORECAST' : 'WEATHER'));
+        assert.equal(dc.styles[0].color, warning ? FieldScreen.GOLD : FieldScreen.SKY);
+        if (warning) assert.ok(dc.styles[0].font >= dc.styles[3].font);
+        assert.match(dc.rows[1], future ? /12\/12.*17:35/ : /Thunderstorms/);
+        assert.equal(dc.rows[3], future ? 'Precip 95%' : 'Precip 80%');
+        assert.ok(dc.rows[5].includes(view.weather.age));
+        assert.equal(dc.rows[6], view.weather.distance);
+        keys.onSelect();
+      }
+    }
+    view.onHide();
+  });
+
+  test(size + 'px sunrise time leads at night with a separate bearing and blue countdown', () => {
+    const {mock, fix, FieldlightApp, FieldScreen} = boot();
+    mock.offset = -28800;
+    mock.epoch = Date.parse('2026-12-12T21:00:00-08:00') / 1000;
+    mock.position = fix(37.7749, -122.4194, mock.epoch - 1800);
+    const [view] = new FieldlightApp().getInitialView();
+    view.onShow();
+    const dc = display(size);
+    for (const heading of [null, Math.PI]) {
+      mock.sensor({heading});
+      view.onUpdate(dc);
+      assert.deepEqual(dc.rows.slice(0, 4), ['NEXT SUNRISE', '07:17', '12/13', '119° ESE']);
+      assert.equal(dc.styles[1].color, FieldScreen.WHITE);
+      assert.equal(dc.styles[2].color, FieldScreen.MUTED);
+      assert.ok(dc.styles[1].font > dc.styles[2].font);
+      assert.match(dc.rows[4], /^Blue in /);
+      assert.equal(dc.styles[4].color, FieldScreen.SKY);
+      assert.equal(dc.rows[5], 'Refresh GPS 30m');
+      assert.equal(dc.styles[5].color, FieldScreen.GOLD);
+    }
+    view.onHide();
+  });
+
   test(size + 'px direction stays readable through jitter while the dot tracks each degree', () => {
     const {mock, fix, FieldlightApp} = boot();
     mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
@@ -218,13 +277,13 @@ for (const size of [260, 280]) {
       observationLocationPosition: fix(36, -121, mock.epoch).position};
     mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600),precipitationChance:i*10}))');
     buttons.onPreviousPage();
-    assert.match(read(), /Scattered showers.*Precip 60%.*Far site/);
+    assert.match(read(), /^FAR SITE.*Showers.*Precip 60%.*1 hr ago.*mi away/);
     for (const pct of [10,20,30]) {
       buttons.onSelect();
-      assert.match(read(), new RegExp('FORECAST.*Precip ' + pct + '%'));
+      assert.match(read(), new RegExp('^FAR SITE.*Fcst.*Precip ' + pct + '%.*Obs'));
     }
     buttons.onSelect();
-    assert.match(read(), /^WEATHER/);
+    assert.match(read(), /^FAR SITE.*Showers/);
     buttons.onBack();
     mock.epoch += 3600;
     mock.tick();

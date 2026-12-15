@@ -97,6 +97,7 @@ module FieldScreen {
         if (v.seeking != null) { return "Finding GPS"; }
         if (v.failed) { return "Retry GPS"; }
         var age = (v.now - v.fixTime) / 60;
+        if (age >= 30) { return "Refresh GPS " + age.toNumber().toString() + "m"; }
         return age < 1 ? "GPS now" : "GPS " + age.toNumber().toString() + "m ago";
     }
 
@@ -107,6 +108,7 @@ module FieldScreen {
         var sub = alt < 0 ? "At horizon" : degree(alt) + " high";
         var tint = alt < -4 ? SKY : GOLD;
         var note = "True bearing";
+        var sunrise = null;
         if (alt < -0.833) {
             sub = degree(-alt) + " below";
             note = "Below horizon";
@@ -117,8 +119,8 @@ module FieldScreen {
                     if (rise != null && rise > v.now) {
                         az = Solar.position(rise, here[0], here[1])[0];
                         title = "NEXT SUNRISE";
-                        sub = clock(rise) + "  /  " + date(rise);
-                        note = "Rise direction";
+                        sunrise = clock(rise);
+                        sub = date(rise);
                         break;
                     }
                 }
@@ -130,9 +132,10 @@ module FieldScreen {
         if (angle == null) { note = "True bearing"; }
         dial(dc, angle);
         line(dc, 47, title, 1, tint);
-        line(dc, 82, degree(Math.round(az).toNumber() % 360) + " " + compassPoint(az), 4, WHITE);
+        var bearing = degree(Math.round(az).toNumber() % 360) + " " + compassPoint(az);
+        line(dc, 82, sunrise == null ? bearing : sunrise, 4, WHITE);
         line(dc, 114, sub, 2, MUTED);
-        line(dc, 147, note, 3, WHITE);
+        line(dc, 147, sunrise == null ? note : bearing, 3, WHITE);
         line(dc, 181, countdown(v.upcoming, v.now), 1, tint);
         line(dc, 211, locationLabel(v), 0, v.failed || v.now - v.fixTime >= 1800 ? GOLD : MUTED);
     }
@@ -176,16 +179,20 @@ module FieldScreen {
         var row = future ? wx.hours[index - 1] : [null, wx.rain, wx.cloud, wx.wind];
         var warning = wx.isStale || wx.isRemote;
         var title = future ? "FORECAST" : "WEATHER";
-        var subtitle = future ? date(row[0]) + "  " + clock(row[0]) : wx.condition;
+        var subtitle = future ? date(row[0]) + " " + clock(row[0]) : wx.condition;
         var status = future ? "Obs  " + wx.age : wx.age;
-        if (wx.isRemote) { status = "Far site  " + wx.age; }
-        else if (wx.isStale) { status = "Check  " + wx.age; }
-        line(dc, 32, title, 1, SKY);
-        line(dc, 65, subtitle, 3, WHITE);
-        line(dc, 103, "Cloud " + row[2], 2, WHITE);
-        line(dc, 132, "Precip " + row[1], 2, SKY);
-        line(dc, 161, "Wind " + row[3], 2, WHITE);
-        line(dc, 193, status, 0, warning ? GOLD : MUTED);
+        if (warning) {
+            title = wx.isRemote ? "FAR SITE" : (wx.isOld ? "OLD DATA" : "VERIFY");
+            if (future) { subtitle = "Fcst " + subtitle; }
+        }
+        if (subtitle.equals("Scattered showers")) { subtitle = "Showers"; }
+        // Move warnings inward so the curved edge allows a full-size label.
+        line(dc, warning ? 44 : 32, title, warning ? 2 : 1, warning ? GOLD : SKY);
+        line(dc, warning ? 75 : 65, subtitle, warning ? 2 : 3, WHITE);
+        line(dc, 106, "Cloud " + row[2], 2, WHITE);
+        line(dc, 135, "Precip " + row[1], 2, SKY);
+        line(dc, 164, "Wind " + row[3], 2, WHITE);
+        line(dc, 195, status, 0, warning ? GOLD : MUTED);
         line(dc, 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
     }
 
