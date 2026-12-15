@@ -35,17 +35,19 @@ Tap **Guide · Hold UP** in the preview, or hold UP. Press DOWN for Walking port
 
 Hold the watch level with its 12 o’clock edge pointing from the camera toward the subject. The amber dot points toward the sun relative to that edge. If it sits at the top of the dial, the sun is behind your subject. The number always gives a bearing clockwise from true north. With no compass reading the dot disappears and the numeric bearing remains.
 
+The dot follows each heading update. Direction words have a 3° buffer near transitions so a small wrist movement keeps the label steady. After dark, read the large white time for the next sunrise, then its date and bearing. “Blue in” counts down to blue hour.
+
 | Page | What to look for | START |
 | --- | --- | --- |
 | Light | Sun bearing, elevation, lighting relative to the camera and next change. After dark, the next available sunrise replaces the underground sun. | Request a fresh GPS fix. Press again to cancel. |
 | Timing | Golden and blue windows plus sunrise or sunset time and bearing. Opens at the next relevant half of the day. | Cycle dawn and dusk for the current and next solar day. |
 | Weather | Condition, cloud cover, precipitation chance, wind and the observation’s age and distance when available. | Cycle up to three upcoming forecast hours and back to current conditions. |
 
-**DOWN** moves forward. **UP** moves backward. Both wrap. **BACK** goes to Light, then exits from Light. LIGHT keeps its system function. No touch or phone interaction is required for navigation.
+**DOWN** moves forward. Tap **UP** to move backward. Both wrap. **BACK** goes to Light, then exits from Light. LIGHT keeps its system function. No touch or phone interaction is required for navigation.
 
 ### Shooting guide and quick fixes
 
-From any page, [hold UP to invoke MENU](https://developer.garmin.com/connect-iq/user-experience-guidelines/designing-workflows-and-interactions/). This opens the guide even without GPS or weather.
+From any page, hold **UP** for about 0.6 seconds to open the guide, even without GPS or weather. The [Garmin MENU action](https://developer.garmin.com/connect-iq/user-experience-guidelines/designing-workflows-and-interactions/) also opens it. Releasing a hold should leave the guide on the same card.
 
 - **UP / DOWN** switch between backlit portrait, walking portrait, group portrait, open shade, bright midday and street at dusk. The selected panel stays open so you can compare situations.
 - **START** cycles from starting settings to a lighting check, a quick fix and back to settings.
@@ -55,9 +57,9 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ### What the readings mean
 
-- **Location.** The app uses a timestamped fix less than one hour old, if available. GPS age turns amber at 30 minutes. After an hour the app asks for a new fix. Press START after moving to another location. A request times out after a minute. A failed refresh can leave the preceding valid location in use until it expires. The app requests Positioning and Sensor access. It stores no coordinates on disk, tracks no route, and stops listening to the compass off the Light page.
+- **Location.** The app uses a timestamped fix less than one hour old, if available. At 30 minutes, “Refresh GPS” appears in amber with the age of the fix. After an hour the app asks for a new fix. Press START after moving to another location. A request times out after a minute. A failed refresh can leave the preceding valid location in use until it expires. The app requests Positioning and Sensor access. It stores no coordinates on disk, tracks no route, and stops listening to the compass off the Light page.
 - **Light.** The [US Naval Observatory equations](https://aa.usno.navy.mil/faq/sun_approx) give an estimate from watch time and coordinates, even offline. Times use the watch’s local time zone, 24-hour clock and month/day dates. Sunrise and sunset use −0.833° elevation. [Golden hour spans −4° to +6° and blue hour spans −6° to −4°](https://www.photopills.com/articles/mastering-golden-hour-blue-hour-magic-hours-and-twilights). Elevation is geometric. Clouds, trees, buildings and local terrain may block sunlight. Front, rim, side and backlight describe geometry alone. Meter exposure with the camera. Missing crossings show dashes, especially in polar regions. Times near grazing crossings have greater uncertainty.
-- **Weather.** [Garmin’s cached weather](https://developer.garmin.com/connect-iq/articles/core-topics/Sensors.html) usually needs a paired phone with data for updates. It may use a configured location. “Check” marks stale or incomplete observations, including ages over an hour. “Far site” flags an observation more than 25 miles (40 km) away. On forecasts, age and distance refer to the current observation. A dash means missing data. Wind follows the watch’s distance units. A fresh GPS fix does not request a weather update.
+- **Weather.** [Garmin’s cached weather](https://developer.garmin.com/connect-iq/articles/core-topics/Sensors.html) usually needs a paired phone with data for updates. It may use a configured location. An amber heading flags a distant station (**FAR SITE**, over 25 miles or about 40 km), an observation over an hour old (**OLD DATA**) or a missing condition or unreliable timestamp (**VERIFY**). Distance takes priority if several warnings apply. On forecasts, “Fcst” marks the forecast time when a warning replaces the title. Age and distance describe the current observation. A dash means missing data. Wind follows the watch’s distance units. A fresh GPS fix does not request a weather update.
 
 ## Build and install
 
