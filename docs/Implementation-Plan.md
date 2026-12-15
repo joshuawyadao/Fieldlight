@@ -8,7 +8,7 @@ Keep Fieldlight dark and make the guide, direction, weather warnings and next su
 
 ## Action items
 - [x] Verify the validation branch, prior event traces, capture baselines and simulator profiles.
-- [ ] Stabilize the lighting label near boundaries while preserving the live dot and resetting on lost heading. Exercise both sides and wraparound.
+- [x] Stabilize the lighting label near boundaries while preserving the live dot and resetting on lost heading. Exercise both sides and wraparound.
 - [ ] Distinguish a held UP from a tap and respect native MENU without double toggles. Test callback sequences, navigation and overlay state.
 - [ ] Prioritize unreliable weather and the next sunrise time on the dark dial. Check stale, remote, missing and ordinary data, including forecasts.
 - [ ] Run make check preview and make ready. Exercise the native tests and interactive releases on the 47 mm and 51 mm simulators and inspect the revised layouts.

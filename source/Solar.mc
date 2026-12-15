@@ -113,4 +113,17 @@ module Solar {
         if (angle > 120) { return "Front " + side; }
         return "Side " + side;
     }
+
+    // Keep the wording steady near a boundary while the dot follows the raw
+    // compass heading. A deliberate turn beyond the three-degree buffer
+    // changes the wording immediately.
+    function lightingStable(relative, previous) {
+        var current = lighting(relative);
+        if (previous == null || previous.equals(current)) { return current; }
+        if (previous.equals(lighting(relative - 3)) ||
+            previous.equals(lighting(relative + 3))) {
+            return previous;
+        }
+        return current;
+    }
 }

@@ -115,6 +115,37 @@ function display(size) {
 }
 
 for (const size of [260, 280]) {
+  test(size + 'px direction stays readable through jitter while the dot tracks each degree', () => {
+    const {mock, fix, FieldlightApp} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    mock.position = fix(37.7749, -122.4194, mock.epoch);
+    const [view, buttons] = new FieldlightApp().getInitialView();
+    view.onShow();
+    const dc = display(size);
+    let dot;
+    dc.fillCircle = (x, y, r) => { if (r === 8) dot = [x, y]; };
+    function aim(heading, expected) {
+      dot = null;
+      mock.sensor({heading: heading === null ? null : heading * Math.PI / 180});
+      view.onUpdate(dc);
+      assert.equal(dc.rows[3], expected);
+      return dot;
+    }
+    const first = aim(178, 'Side right');
+    assert.ok(first);
+    assert.notDeepEqual(aim(179, 'Side right'), first);
+    assert.deepEqual(aim(178, 'Side right'), first);
+    aim(179, 'Side right');
+    aim(185, 'Rim right');
+    aim(178, 'Rim right');
+    assert.equal(aim(null, 'True bearing'), null);
+    aim(178, 'Side right');
+    buttons.onMenu();
+    buttons.onBack();
+    aim(179, 'Rim right');
+    view.onHide();
+  });
+
   test(size + 'px guide covers every situation and panel with no GPS or weather', () => {
     const {mock, FieldlightApp} = boot();
     mock.epoch = 1797116400;

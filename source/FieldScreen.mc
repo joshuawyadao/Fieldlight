@@ -124,7 +124,7 @@ module FieldScreen {
                 }
             }
         } else if (v.heading != null) {
-            note = alt > 80 ? "Overhead" : Solar.lighting(az - v.heading);
+            note = alt > 80 ? "Overhead" : v.lightingLabel(az);
         }
         var angle = v.heading == null ? null : Solar.wrap(az - v.heading);
         if (angle == null) { note = "True bearing"; }

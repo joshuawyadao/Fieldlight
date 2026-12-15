@@ -18,6 +18,7 @@ class FieldView extends WatchUi.View {
     var seeking;
     var failed = false;
     var heading;
+    var lightingWords;
     var listening = false;
     var visible = false;
     var timer as Timer.Timer;
@@ -62,6 +63,7 @@ class FieldView extends WatchUi.View {
         if (listening == needed) { return; }
         listening = needed;
         heading = null;
+        lightingWords = null;
         if (needed) {
             Sensor.enableSensorEvents(method(:onHeading));
         } else {
@@ -75,8 +77,18 @@ class FieldView extends WatchUi.View {
         var degrees = raw == null ? null : Math.round(raw / Solar.RAD).toNumber();
         if (degrees != heading) {
             heading = degrees;
+            if (degrees == null) { lightingWords = null; }
             WatchUi.requestUpdate();
         }
+    }
+
+    function lightingLabel(az) {
+        if (heading == null) {
+            lightingWords = null;
+            return "True bearing";
+        }
+        lightingWords = Solar.lightingStable(az - heading, lightingWords);
+        return lightingWords;
     }
 
     function cancelFix() {
@@ -98,6 +110,7 @@ class FieldView extends WatchUi.View {
         location = site;
         coords = site.toDegrees();
         fixTime = stamp;
+        lightingWords = null;
         day = null;
         return true;
     }
@@ -133,6 +146,7 @@ class FieldView extends WatchUi.View {
             location = null;
             day = null;
             upcoming = null;
+            lightingWords = null;
             compass();
         }
         var here = coords;
