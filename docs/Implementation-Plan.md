@@ -1,24 +1,18 @@
 # Plan
 
-Prepare Fieldlight for a public first release of its source code, preserving the app’s history and keeping device-specific data outside the repository.
+Keep Fieldlight dark and make the guide, direction, weather warnings and next sunrise easier to use during a shoot on both fēnix 8 Solar sizes.
 
 ## Scope
-
-- In — Portable setup, public documentation, checks for pull requests, an initial GitHub import and protected main with feature branches.
-- Out — Publishing Garmin software, signing material, private locations, a store listing or an on-watch installation.
+- In: UP tap and hold handling, stable lighting words, weather context, nighttime hierarchy, tests, simulator checks and user guidance.
+- Out: A daylight theme, additional pages, hardware installation and changes to location storage or sensor permissions.
 
 ## Action items
-
-- [x] Check the source history, project inventory, attribution, ignore rules and baseline test suite.
-- [x] Replace workstation-specific setup with portable configuration. Test the offline preview and both Solar targets when the profiles are present.
-- [x] Prepare README.md, public first-test instructions, contribution and security guidance, and feature branch instructions.
-- [x] Add an automated CI Verify check for tests and preview generation with read-only access.
-- [x] Run local checks and audit every commit, including credentials, generated artifacts and private paths, before publishing.
-- [x] Configure the empty public repository and verify the active rules for main and feature branches.
-
-## Publication checks
-
-For the initial import, compare the remote main commit with the audited local commit. Check that the [main rules](https://github.com/joshuawyadao/Fieldlight/rules/29510652) are active and that [CI Verify](https://github.com/joshuawyadao/Fieldlight/actions/workflows/ci.yml) passes on main and the first feature branch. Follow [Contributing](../CONTRIBUTING.md) for subsequent changes.
+- [x] Verify the validation branch, prior event traces, capture baselines and simulator profiles.
+- [ ] Stabilize the lighting label near boundaries while preserving the live dot and resetting on lost heading. Exercise both sides and wraparound.
+- [ ] Distinguish a held UP from a tap and respect native MENU without double toggles. Test callback sequences, navigation and overlay state.
+- [ ] Prioritize unreliable weather and the next sunrise time on the dark dial. Check stale, remote, missing and ordinary data, including forecasts.
+- [ ] Run make check preview and make ready. Exercise the native tests and interactive releases on the 47 mm and 51 mm simulators and inspect the revised layouts.
+- [ ] Update README.md and docs/First-Test.md with the controls, changes, evidence and remaining physical checks. Save the verified feature branch for review.
 
 ## Open questions
 
