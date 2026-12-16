@@ -1,20 +1,18 @@
 # Plan
 
-Keep Fieldlight dark and make the guide, direction, weather warnings and next sunrise easier to use during a shoot on both fēnix 8 Solar sizes.
+Make each UP hold toggle the guide once from Light, Timing or Weather by handling a physical press and its Garmin callbacks as one gesture.
 
 ## Scope
-- In: UP tap and hold handling, stable lighting words, weather context, nighttime hierarchy, tests, simulator checks and user guidance.
-- Out: A daylight theme, additional pages, hardware installation and changes to location storage or sensor permissions.
+- In: The UP and MENU handlers, tap navigation, guide state, regression tests, both Solar builds and watch test instructions.
+- Out: Reinstalling Fieldlight, changing the watch menu, changing other shortcuts and merging the pull request.
 
 ## Action items
-- [x] Verify the validation branch, prior event traces, capture baselines and simulator profiles.
-- [x] Stabilize the lighting label near boundaries while preserving the live dot and resetting on lost heading. Exercise both sides and wraparound.
-- [x] Distinguish a held UP from a tap and respect native MENU without double toggles. Test callback sequences, navigation and overlay state.
-- [x] Prioritize unreliable weather and the next sunrise time on the dark dial. Check stale, remote, missing and ordinary data, including forecasts.
-- [x] Run make check preview and make ready. Exercise the native tests and timed input replays on the 47 mm and 51 mm simulators. Check the revised layouts using native font measurements.
-- [ ] Repeat the bezel clicks on both interactive releases when macOS exposes the simulator window. The timed tests replayed the recorded event sequence.
-- [x] Update README.md and docs/First-Test.md with the controls, changes, evidence and remaining physical checks. Save the verified feature branch for review.
+- [ ] Compare the reported 47 mm behavior with the existing Solar event sequence and reproduce missed or duplicate actions offline.
+- [ ] Extend tests/offline.test.mjs to cover repeated holds on all three pages, partial and reordered events, quick taps, guide cards and retained selections.
+- [ ] Fix press tracking in FieldlightApp.mc and FieldView.mc while preserving native MENU, touch navigation, BACK and cancellation when hidden.
+- [ ] Run focused UP tests, make check preview and make ready. Exercise native tests and the guide on the 47 mm and 51 mm Solar simulators.
+- [ ] Update README.md and docs/First-Test.md to describe the controls and separate simulator evidence from the remaining wrist check.
+- [ ] Check the final diff, save the existing feature branch and verify CI without merging.
 
 ## Open questions
-
-None.
+- None
