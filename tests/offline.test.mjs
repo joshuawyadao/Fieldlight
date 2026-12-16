@@ -677,3 +677,96 @@ test('UP recovers from a missing release and accepts native behaviors after key-
   assert.equal(view.page, 2, 'standalone previous-page gestures still work');
   view.onHide();
 });
+
+test('START tap and hold preserve the selected guide and suppress trailing select', () => {
+  const {mock, FieldlightApp} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  view.onShow();
+  keys.onMenu();
+  for (const code of [4, 18]) {
+    const start = {getKey: () => code};
+    keys.onKeyPressed(start);
+    keys.onSelect();
+    mock.millis += 80;
+    keys.onKeyReleased(start);
+    keys.onSelect();
+    assert.equal(view.guide.panel, 1);
+    keys.onKeyPressed(start);
+    mock.millis += 700;
+    keys.onKeyReleased(start);
+    keys.onSelect();
+    assert.ok(view.camera.active);
+    keys.onNextPage();
+    keys.onPreviousPage();
+    keys.onMenu();
+    assert.equal(view.guide.scene, 0);
+    assert.equal(view.guide.panel, 1);
+    keys.onBack();
+    assert.equal(mock.rotation, null);
+    assert.ok(view.guide.active);
+    assert.equal(view.camera.active, false);
+    keys.onBack();
+  }
+});
+
+for (const size of [260,280]) {
+  test(size + 'px Camera Mode rotates about center and persists only explicit locks', () => {
+    const {mock, fix, FieldlightApp, run} = boot();
+    mock.position = fix(37,-122,0);
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(size), face = display(size);
+    mock.createBuffer = (w,h) => {
+      assert.equal(w,size);
+      assert.equal(h,size);
+      return {getDc: () => face};
+    };
+    let rendered;
+    dc.drawBitmap2 = (x,y,frame,{transform}) => {
+      assert.deepEqual(Array.from(transform.moves.flat()), [size/2,size/2,-size/2,-size/2]);
+      rendered = transform.angle;
+    };
+    view.onShow();
+    assert.ok(mock.sensor);
+    view.enterCamera();
+    assert.equal(mock.sensor,null);
+    view.onUpdate(dc);
+    assert.equal(rendered,0);
+    assert.equal(face.rows.at(-1),'Locked');
+    keys.onNextPage();
+    const send = mock.rotation;
+    const sample = (x,y) => send({accelerometerData:run("(" + JSON.stringify({x,y}) + ")")});
+    for (const degrees of [37,90,179,225,308,359]) {
+      const rad = degrees*Math.PI/180;
+      sample([1000*Math.sin(rad)],[1000*Math.cos(rad)]);
+      view.onUpdate(dc);
+      assert.ok(Math.abs(Math.cos(rendered-rad)-1)<1e-6);
+    }
+    assert.equal(face.rows.at(-1),'DOWN Lock');
+    sample([18,-18],[-999,-999]);
+    assert.equal(Math.abs(view.camera.angle),Math.PI);
+    sample([600],[800]);
+    sample([30],[80]);
+    send({accelerometerData:null});
+    keys.onNextPage();
+    assert.equal(mock.rotation,null);
+    sample([-1000],[0]);
+    const locked = Math.atan2(600,800);
+    assert.equal(view.camera.angle,locked);
+    keys.onNextPage();
+    mock.rotation({accelerometerData:run('({x:[1000],y:[0]})')});
+    view.onHide();
+    assert.equal(mock.rotation,null);
+    view.onShow();
+    assert.equal(view.camera.angle,locked);
+    keys.onBack();
+    assert.ok(mock.sensor);
+    keys.onNextPage();
+    assert.equal(view.page,1);
+    view.onHide();
+    const [reopened] = new FieldlightApp().getInitialView();
+    reopened.onShow();
+    reopened.enterCamera();
+    assert.equal(reopened.camera.angle,locked);
+    assert.equal(reopened.camera.unlocked,false);
+  });
+}

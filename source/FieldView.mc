@@ -12,6 +12,10 @@ class FieldView extends WatchUi.View {
     var windowIndex as Number = 0;
     var forecastIndex as Number = 0;
     var weather as FieldWeather;
+    var camera as CameraMode;
+    var startSince;
+    var startPending = false;
+    var startReleased;
     var guide as FieldGuide;
     var location as Position.Location?;
     var coords as Array?;
@@ -42,6 +46,7 @@ class FieldView extends WatchUi.View {
         timer = new Timer.Timer();
         upTimer = new Timer.Timer();
         weather = new FieldWeather();
+        camera = new CameraMode();
         guide = new FieldGuide();
     }
 
@@ -62,6 +67,8 @@ class FieldView extends WatchUi.View {
 
     function onHide() {
         visible = false;
+        camera.stop();
+        cancelStart();
         cancelUp();
         timer.stop();
         cancelFix();
@@ -69,7 +76,7 @@ class FieldView extends WatchUi.View {
     }
 
     function compass() {
-        var needed = visible && !guide.active && page == 0 && coords != null;
+        var needed = visible && !camera.active && !guide.active && page == 0 && coords != null;
         if (listening == needed) { return; }
         listening = needed;
         heading = null;
@@ -181,15 +188,59 @@ class FieldView extends WatchUi.View {
         }
     }
 
+    function enterCamera() {
+        if (!visible || camera.active) { return; }
+        camera.enter();
+        compass();
+        WatchUi.requestUpdate();
+    }
+
+    function exitCamera() {
+        camera.leave();
+        compass();
+        WatchUi.requestUpdate();
+    }
+
+    function cancelStart() {
+        startSince = null;
+        startPending = false;
+        startReleased = null;
+    }
+
+    // Garmin can deliver the select behavior on either side of release.
+    function releaseStart() {
+        if (startSince == null) { return; }
+        var released = System.getTimer();
+        if (released - startSince >= HOLD_MS) {
+            if (camera.active) { exitCamera(); }
+            else { enterCamera(); }
+        }
+        else if (startPending) { select(); }
+        else { cancelStart(); return; }
+        cancelStart();
+        startReleased = released;
+    }
+
+    function startAction() {
+        if (!visible) { return; }
+        if (startSince != null) { startPending = true; return; }
+        if (startReleased != null && System.getTimer() - startReleased < RELEASE_TAIL_MS) { return; }
+        select();
+    }
+
     // A new press must work even if the last UP never sent its release.
     // MENU can also be the long-press part of an UP that is still down.
     function keyDown(key) {
+        cancelStart();
+        if (visible && (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER)) {
+            startSince = System.getTimer();
+        }
         if (key == WatchUi.KEY_MENU) {
             upReleasedAt = null;
             return;
         }
         cancelUp();
-        if (!visible || key != WatchUi.KEY_UP) { return; }
+        if (!visible || camera.active || key != WatchUi.KEY_UP) { return; }
         upSince = System.getTimer();
         upTimer.start(method(:heldUp), HOLD_MS, false);
     }
@@ -233,7 +284,7 @@ class FieldView extends WatchUi.View {
     // A page callback can arrive while UP is still down. Wait for release
     // to commit a tap so a hold never moves the underlying page or card.
     function previousPage() {
-        if (!visible || justReleasedUp()) { return; }
+        if (!visible || camera.active || justReleasedUp()) { return; }
         if (upSince == null) { changePage(-1); return; }
         upPagePending = true;
         heldUp();
@@ -242,7 +293,7 @@ class FieldView extends WatchUi.View {
     // Overlay the guide so a quick lookup preserves the selected forecast or
     // light window. Returning refreshes time-dependent data before redrawing.
     function showGuide() {
-        if (!visible || justReleasedUp()) { return; }
+        if (!visible || camera.active || justReleasedUp()) { return; }
         if (upSince != null) {
             if (upHandled) { return; }
             upHandled = true;
@@ -266,6 +317,10 @@ class FieldView extends WatchUi.View {
     }
 
     function changePage(step as Number) {
+        if (camera.active) {
+            if (visible && step == 1) { camera.toggle(); }
+            return;
+        }
         if (guide.active) {
             guide.move(step);
             WatchUi.requestUpdate();
@@ -298,6 +353,7 @@ class FieldView extends WatchUi.View {
     }
 
     function onUpdate(dc) {
-        FieldScreen.draw(dc, self);
+        if (camera.active) { camera.draw(dc, self); }
+        else { FieldScreen.draw(dc, self); }
     }
 }

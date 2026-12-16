@@ -7,6 +7,7 @@ function portable(code) {
   return code.replace(/^import .*;$/gm, '')
     .replace(/(\d)d\b/g, '$1')
     .replace(/ as [A-Za-z.]+(?:<Array>)?\??/g, '')
+    .replace(/:(\w+)\s*=>/g, '$1:')
     .replace(/method\(:(\w+)\)/g, '$1')
     .replace(/\(:test\)/g, '');
 }
@@ -29,7 +30,7 @@ function translate(path) {
 
 export function application() {
   return [read('mock-garmin.js'), ...['Solar', 'FieldWeather', 'FieldGuide', 'FieldScreen',
-    'FieldView', 'FieldlightApp'].map(translate)].join('\n');
+    'CameraMode', 'FieldView', 'FieldlightApp'].map(translate)].join('\n');
 }
 
 export function cases() {

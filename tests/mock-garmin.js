@@ -54,5 +54,19 @@ function fix(lat, lon, at, timeZone = null) {
 const System = { getTimer: () => mock.millis,
   getDeviceSettings: () => ({ distanceUnits: 1 }), UNIT_STATUTE: 1 };
 const Weather = { getCurrentConditions: () => mock.current, getHourlyForecast: () => mock.hours };
-const Graphics = { COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
+const Graphics = { COLOR_WHITE: 0xffffff, COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
   FONT_XTINY: 14, FONT_TINY: 16, FONT_SMALL: 19, FONT_MEDIUM: 23, FONT_LARGE: 31 };
+WatchUi.KEY_START = 18;
+WatchUi.KEY_ENTER = 4;
+const Storage = {getValue: key => mock[key] ?? null, setValue: (key,value) => {mock[key] = value;}};
+Sensor.registerSensorDataListener = fn => { mock.rotation = fn; };
+Sensor.unregisterSensorDataListener = () => { mock.rotation = null; };
+Graphics.createBufferedBitmap = ({width,height}) => {
+  const frame = mock.createBuffer(width,height);
+  return {get: () => frame};
+};
+Graphics.AffineTransform = class {
+  moves = [];
+  translate(x,y) { this.moves.push([x,y]); }
+  rotate(angle) { this.angle = angle; }
+};
