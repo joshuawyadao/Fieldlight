@@ -31,7 +31,7 @@ Try **16:35** and aim at **165°** for side light from the right. Change the hea
 
 Tap **Guide · Hold UP** in the preview, or hold UP. Press DOWN for Walking portrait. START shows the light check, then the quick fix for motion blur. These are the same cards the watch uses.
 
-Try **Camera · Hold START** on any page or guide card. Press **DOWN**, move the wrist slider to 37°, press **DOWN** again, then move the slider to check that the reading stays put.
+Try **Camera · Hold START** on any page or guide card. Press **DOWN** and move the wrist slider from 179° to 181°. The screen should turn just two degrees once it has settled. Move the slider again and press **DOWN** during the turn to freeze the angle on display.
 
 ## On a shoot
 
@@ -52,12 +52,12 @@ The dot follows each heading update. Direction words have a 3° buffer near tran
 Choose a page or guide card. Hold **START** for at least 0.6 seconds and release. The screen starts locked at your last saved angle, initially upright.
 
 1. Tap **DOWN** to unlock. The amber **DOWN Lock** prompt appears.
-2. Hold your camera as usual and tilt the watch face toward you. Wait for the text to settle. The watch estimates upright from gravity about once per second at any angle around the full circle. A nearly horizontal watch keeps the last angle.
-3. Tap **DOWN** again when the screen looks right. **Locked** confirms the angle is saved. Repeat whenever you change your grip.
+2. Hold your camera as usual and tilt the watch face toward you. The text follows your wrist through a full circle with light smoothing. Tiny movements and a nearly horizontal watch leave the angle steady.
+3. Tap **DOWN** again when the screen looks right. **Locked** confirms the angle you saw is saved, even if you pressed mid-turn. Repeat whenever you change your grip.
 
 **BACK** or another **START** hold returns to the same page or card. Leaving or hiding the app while unlocked discards the unconfirmed angle. A short **START** keeps its normal action. UP and guide navigation pause in Camera Mode. On Light, the compass and directional dot pause because the watch may be tilted. Use the numeric bearing or exit Camera Mode to aim.
 
-The accelerometer runs only while unlocked. Only the confirmed angle is saved locally. The watch has no connection to the camera.
+While unlocked, Fieldlight checks the accelerometer every 100 ms (10 Hz target). The watch may deliver fresh readings more slowly. If direct readings are unavailable, Fieldlight uses averaged one-second batches. Locking or leaving stops tracking. Only the confirmed angle is saved locally. The watch has no connection to the camera.
 
 ### Shooting guide and quick fixes
 
@@ -91,7 +91,7 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ## Checks
 
-- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, Camera Mode rotation and lock behavior, and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
+- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, Camera Mode polling, smoothing and lock behavior, and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
 - `make ready` runs check, preview and smoke, then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. No profile produces an offline-only report. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
 - With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.

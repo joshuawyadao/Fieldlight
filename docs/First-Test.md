@@ -20,8 +20,8 @@ If the display or buttons fail in the simulator, record the model, screen, input
 Repeat on both Solar sizes. Use the physical watch for the gravity and grip checks.
 
 1. Choose a guide card. Hold START for one second and release. Check for **Locked** and confirm the card did not advance.
-2. Tap DOWN once. With the screen facing you, tip the top edge left and right, then invert the watch. Pause at each pose for a second or two. Text should stay level, including at a diagonal. Check that the footer fits and that laying the watch flat keeps the last angle.
-3. Support the lens naturally, wait for readable text and tap DOWN. Move to portrait and confirm the locked angle stays fixed relative to the bezel. Close and reopen Fieldlight and enter Camera Mode again to check persistence.
+2. Tap DOWN once. With the screen facing you, tip the top edge left and right, then invert the watch. Look for several small updates during a one-second turn. The target is 10 Hz. Note any long pauses or jitter when still. Cross upside down slowly in both directions and check for a short correction without a full spin. Check that the footer fits and that laying the watch flat keeps the last angle.
+3. Press DOWN partway through a turn. Check that the visible angle freezes without a final jump. Unlock again, support the lens naturally and tap DOWN once the text is readable. Move to portrait and confirm the locked angle stays fixed relative to the bezel. Close and reopen Fieldlight and enter Camera Mode again to check persistence.
 4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Repeat on Light, Timing and Weather. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
 
 ## UP button check
