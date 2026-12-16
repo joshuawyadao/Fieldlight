@@ -71,14 +71,24 @@ module FieldScreen {
         return points[Math.floor((az + 11.25) / 22.5).toNumber() % 16];
     }
 
-    function clock(epoch) {
-        if (epoch == null) { return "--:--"; }
-        var local = Gregorian.info(new Time.Moment(epoch + 30), Time.FORMAT_SHORT);
+    // Resolve each rounded instant separately. The next sunrise or forecast
+    // can be on the other side of a clock change from the current watch time.
+    function localInfo(epoch, location) {
+        if (epoch == null) { return null; }
+        var instant = new Time.Moment(epoch + 30);
+        if (location != null) {
+            var zoned = Gregorian.localMoment(location, instant);
+            if (zoned != null) { return Gregorian.info(zoned, Time.FORMAT_SHORT); }
+        }
+        return Gregorian.info(instant, Time.FORMAT_SHORT);
+    }
+
+    function clock(local) {
+        if (local == null) { return "--:--"; }
         return local.hour.format("%02d") + ":" + local.min.format("%02d");
     }
 
-    function date(epoch) {
-        var local = Gregorian.info(new Time.Moment(epoch + 30), Time.FORMAT_SHORT);
+    function date(local) {
         return local.month.toString() + "/" + local.day.toString();
     }
 
@@ -119,8 +129,9 @@ module FieldScreen {
                     if (rise != null && rise > v.now) {
                         az = Solar.position(rise, here[0], here[1])[0];
                         title = "NEXT SUNRISE";
-                        sunrise = clock(rise);
-                        sub = date(rise);
+                        var local = localInfo(rise, v.location);
+                        sunrise = clock(local);
+                        sub = date(local);
                         break;
                     }
                 }
@@ -148,21 +159,25 @@ module FieldScreen {
         var index = v.windowIndex;
         var am = index % 2 == 0;
         var t = v.schedule[index];
+        var times = [null, null, null, null];
         var anchor = null;
         for (var i = 0; i < 4; i += 1) {
-            if (t[i] != null) { anchor = t[i]; }
+            var local = localInfo(t[i], v.location);
+            times[i] = local;
+            if (local != null) { anchor = local; }
         }
         if (anchor == null) {
-            anchor = (v.day + (index / 2).toNumber()) * 86400 + 43200
+            var noon = (v.day + (index / 2).toNumber()) * 86400 + 43200
                 - Math.round(here[1] * 240).toNumber();
+            anchor = localInfo(noon, v.location);
         }
-        var label = (am ? "Sunrise " : "Sunset ") + clock(t[2]);
+        var label = (am ? "Sunrise " : "Sunset ") + clock(times[2]);
         if (t[2] != null) {
             var az = Solar.position(t[2], here[0], here[1])[0];
             label += "  " + degree(Math.round(az).toNumber() % 360);
         }
-        var gold = am ? span(t[1], t[3]) : span(t[3], t[1]);
-        var blue = am ? span(t[0], t[1]) : span(t[1], t[0]);
+        var gold = am ? span(times[1], times[3]) : span(times[3], times[1]);
+        var blue = am ? span(times[0], times[1]) : span(times[1], times[0]);
         line(dc, 33, date(anchor) + (am ? "  DAWN" : "  DUSK"), 1, WHITE);
         line(dc, 65, am ? "BLUE HOUR" : "GOLDEN HOUR", 1, am ? SKY : GOLD);
         line(dc, 92, am ? blue : gold, 3, WHITE);
@@ -179,7 +194,11 @@ module FieldScreen {
         var row = future ? wx.hours[index - 1] : [null, wx.rain, wx.cloud, wx.wind];
         var warning = wx.isStale || wx.isRemote;
         var title = future ? "FORECAST" : "WEATHER";
-        var subtitle = future ? date(row[0]) + " " + clock(row[0]) : wx.condition;
+        var subtitle = wx.condition;
+        if (future) {
+            var local = localInfo(row[0], v.location);
+            subtitle = date(local) + " " + clock(local);
+        }
         var status = future ? "Obs  " + wx.age : wx.age;
         if (warning) {
             title = wx.isRemote ? "FAR SITE" : (wx.isOld ? "OLD DATA" : "VERIFY");

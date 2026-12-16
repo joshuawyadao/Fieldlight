@@ -70,7 +70,7 @@ test('GPS timeout, retry, heading release, midnight, weather access and exit', (
   mock.sensor({heading:Math.PI / 2});
   assert.equal(view.heading, 90);
   const next = view.upcoming[0];
-  assert.equal(FieldScreen.date(next), '12/13');
+  assert.equal(FieldScreen.date(FieldScreen.localInfo(next, view.location)), '12/13');
   mock.epoch += 120;
   mock.tick();
   assert.equal(view.upcoming[0], next);
@@ -349,6 +349,82 @@ test('UP taps page once, holds toggle once, and native MENU still works', () => 
   assert.equal(mock.oneShot, null);
   delayed();
   assert.equal(view.guide.active, false);
+});
+
+for (const [instant, offset, day, blue, sunrise, golden, sunset, remaining] of [
+  ['2026-03-08T09:30Z', -8, '3/8', '07:05 - 07:15', '07:31', '07:15 - 08:06', '19:10', '4h 35m'],
+  ['2026-11-01T08:30Z', -7, '11/1', '06:08 - 06:19', '06:35', '06:19 - 07:12', '17:11', '5h 39m']
+]) {
+  test('daylight saving uses the event clock on Light and Timing for ' + day, () => {
+    const {mock, fix, FieldlightApp} = boot();
+    mock.epoch = Date.parse(instant) / 1000;
+    mock.offset = offset * 3600;
+    mock.position = fix(37.77, -122.42, mock.epoch, 'America/Los_Angeles');
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(260);
+    view.onShow();
+    view.onUpdate(dc);
+    assert.deepEqual(dc.rows.slice(0, 3), ['NEXT SUNRISE', sunrise, day]);
+    assert.equal(dc.rows[4], 'Blue in ' + remaining);
+    keys.onNextPage();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[0], day + '  DAWN');
+    assert.equal(dc.rows[2], blue);
+    assert.ok(dc.rows[3].startsWith('Sunrise ' + sunrise));
+    assert.equal(dc.rows[5], golden);
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.ok(dc.rows[3].startsWith('Sunset ' + sunset));
+    view.onHide();
+  });
+}
+
+test('forecast follows the spring clock change and falls back if the fix expires', () => {
+  const {mock, fix, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-03-08T09:30Z') / 1000;
+  mock.offset = -8 * 3600;
+  mock.position = fix(37.77, -122.42, mock.epoch - 3540, 'America/Los_Angeles');
+  mock.hours = run('[{forecastTime: new Time.Moment(mock.epoch + 1800)}]');
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const dc = display(280);
+  view.onShow();
+  keys.onPreviousPage();
+  keys.onSelect();
+  view.onUpdate(dc);
+  assert.equal(dc.rows[1], 'Fcst 3/8 03:00');
+  mock.epoch += 60;
+  mock.tick();
+  view.onUpdate(dc);
+  assert.equal(view.location, null);
+  assert.equal(dc.rows[1], 'Fcst 3/8 02:00');
+  view.onHide();
+});
+
+test('forecast keeps the second 01:00 when the first 01:00 expires in autumn', () => {
+  const {mock, fix, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-11-01T07:59Z') / 1000;
+  mock.offset = -7 * 3600;
+  mock.position = fix(37.77, -122.42, mock.epoch, 'America/Los_Angeles');
+  mock.hours = run(`[1,61,121].map((minutes,i)=>({
+    forecastTime: new Time.Moment(mock.epoch + minutes * 60), precipitationChance: 10 + i
+  }))`);
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const dc = display(260);
+  view.onShow();
+  keys.onPreviousPage();
+  for (const rain of [10, 11]) {
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], 'Fcst 11/1 01:00');
+    assert.equal(dc.rows[3], 'Precip ' + rain + '%');
+  }
+  keys.onMenu();
+  mock.epoch += 60;
+  keys.onMenu();
+  view.onUpdate(dc);
+  assert.equal(dc.rows[1], 'Fcst 11/1 01:00');
+  assert.equal(dc.rows[3], 'Precip 11%');
+  view.onHide();
 });
 
 for (const mode of ['minute refresh', 'guide return', 'shorter feed']) {

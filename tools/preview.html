@@ -122,7 +122,7 @@
   function sample() {
     mock.offset=-28800;
     mock.epoch=base+Number(time.value)*60;
-    mock.position=fix(37.7749,-122.4194,mock.epoch-120);
+    mock.position=fix(37.7749,-122.4194,mock.epoch-120,'America/Los_Angeles');
     mock.current={condition:1,observationTime:new Time.Moment(mock.epoch-540),
       observationLocationPosition:fix(37.796,-122.394,mock.epoch).position,
       cloudCover:35,precipitationChance:10,windSpeed:3.6,windBearing:315};
@@ -136,7 +136,7 @@
     canvas.width=canvas.height=size*2;
     ctx.scale(2,2); spoken=[];
     const degrees=Number(aim.value);
-    get('[for=fl-time]').value=FieldScreen.clock(mock.epoch);
+    get('[for=fl-time]').value=FieldScreen.clock(FieldScreen.localInfo(mock.epoch,view.location));
     get('[for=fl-aim]').value=degrees+'° '+FieldScreen.compassPoint(degrees);
     const guide = view.guide;
     get('.fl-controls').hidden = closed || guide.active;
@@ -234,7 +234,7 @@
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
       else if(action==='start') {
         buttons.onSelect();
-        if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch));
+        if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
       }
       paint();save();
     });

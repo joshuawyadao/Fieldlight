@@ -12,7 +12,18 @@ const Time = {
   Moment: class { constructor(at) { this.value = () => at; } }
 };
 const Gregorian = {
+  localMoment(location, moment) {
+    return location.timeZone ? {timeZone: location.timeZone, moment} : null;
+  },
   info(moment) {
+    if (moment.timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: moment.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+        month: 'numeric', day: 'numeric'
+      }).formatToParts(moment.moment.value() * 1000);
+      const number = type => Number(parts.find(part => part.type === type).value);
+      return {hour: number('hour'), min: number('minute'), month: number('month'), day: number('day')};
+    }
     const date = new Date((moment.value() + mock.offset) * 1000);
     return { hour: date.getUTCHours(), min: date.getUTCMinutes(),
       month: date.getUTCMonth() + 1, day: date.getUTCDate() };
@@ -34,8 +45,9 @@ const Position = {
   LOCATION_DISABLE: 2, LOCATION_ONE_SHOT: 0,
   enableLocationEvents(type, fn) { mock.gps = fn; }
 };
-function fix(lat, lon, at) {
+function fix(lat, lon, at, timeZone = null) {
   return { when: new Time.Moment(at), accuracy: 4, position: {
+    timeZone,
     toDegrees: () => [lat, lon], toRadians: () => [lat * Solar.RAD, lon * Solar.RAD]
   }};
 }
