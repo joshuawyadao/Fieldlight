@@ -47,7 +47,7 @@ The dot follows each heading update. Direction words have a 3° buffer near tran
 
 ### Shooting guide and quick fixes
 
-From any page, hold **UP** for about 0.6 seconds to open the guide, even without GPS or weather. The [Garmin MENU action](https://developer.garmin.com/connect-iq/user-experience-guidelines/designing-workflows-and-interactions/) also opens it. Releasing a hold should leave the guide on the same card.
+From Light, Timing or Weather, hold **UP** for about 0.6 seconds to open the guide, even without GPS or weather. Release the button, then hold it again to return to the same page. Fieldlight keeps your selected light window or forecast hour while it is still available. A short **UP** tap moves back one page or guide card. Releasing a hold should never move you another step. The [Garmin MENU action](https://developer.garmin.com/connect-iq/user-experience-guidelines/designing-workflows-and-interactions/) also toggles the guide.
 
 - **UP / DOWN** switch between backlit portrait, walking portrait, group portrait, open shade, bright midday and street at dusk. The selected panel stays open so you can compare situations.
 - **START** cycles from starting settings to a lighting check, a quick fix and back to settings.
@@ -80,7 +80,7 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 - `make ready` runs check, preview and smoke, then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. No profile produces an offline-only report. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
 - With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.
-- Before relying on the app in the field, check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK on the watch. The browser and generic compiler cannot verify these hardware behaviors.
+- Before relying on the app in the field, [repeat the UP hold on all three pages](docs/First-Test.md#up-button-check) on the watch. Also check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK. The simulator cannot verify how the physical watch delivers each button event.
 
 ## Development
 

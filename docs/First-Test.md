@@ -15,13 +15,28 @@ The question for this test is whether you can spot the answer in one glance and 
 
 If the display or buttons fail in the simulator, record the model, screen, input and result. For a watch trial, follow the [sideload steps](../README.md#build-and-install) using only the matching release above.
 
+## UP button check
+
+Test the middle-left button on the watch. The previous 47 mm build sometimes stayed on Light during a hold or left the guide open after a second hold on Weather. The revised handler passed the bezel checks on both Solar simulators. Repeat them on hardware before merging.
+
+1. Start on Light. Tap **UP** once for Weather and **BACK** once for Light. Try the guide on Light before requesting GPS. If the dial needs a location, press **START** outdoors after closing the guide and wait for a fix before checking Timing.
+2. On each row below, hold **UP** for about a second, release it fully, then hold it again to close. Repeat with two three-second holds. Each hold should toggle the guide once. Releasing must leave the page and card alone.
+
+| Starting page | Before opening | After closing |
+| --- | --- | --- |
+| Light | Note the sun dial or GPS prompt. | Light is still visible. |
+| Timing | Press **DOWN** from Light and use **START** to choose a different dawn or dusk. | The same date and window are selected. |
+| Weather | Press **DOWN** from Timing and choose a future hour with **START** if available. | The same hour remains unless it has passed. A sync prompt is fine without weather data. |
+
+If a hold fails, note the page, the watch software version, what appeared while holding and what stayed on screen after release. Use **BACK** from the guide's **START HERE** screen to return to the opening page.
+
 ## First five minutes
 
-- [ ] **Tap and hold.** From Light, tap UP for Weather, then BACK for Light. Hold UP past 0.6 seconds and release after three seconds. Expect Backlit portrait to open once and stay selected without GPS. Press DOWN for Walking portrait. Read the shutter speed, then use START twice for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
+- [ ] **Guide.** From Weather, press BACK for Light. Hold UP to open the guide. On a fresh launch the first card is Backlit portrait. Press DOWN once from that card for Walking portrait. Read the shutter speed, then use START twice for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
 - [ ] **Get back quickly.** Press BACK twice to return to Light. Hold UP again. Walking portrait should reappear at settings. Hold UP to close it.
 - [ ] **Direction.** Outdoors, use START for GPS. Hold the watch level with 12 o’clock toward the subject. Rock your wrist slightly near a label change. The dot should move while the words stay steady. Turn a quarter turn and expect the label to update. Without heading data, expect a numeric bearing only.
 - [ ] **Timing.** Press DOWN. Check that the date and next light window make sense in local time. START cycles dawn and dusk. Verify text fit around the dial.
-- [ ] **Weather.** Press DOWN. Read the rain chance and any amber warning in one glance. Check the age and site. Select a forecast hour with START if available. Hold UP twice to open and close the guide. The same hour should remain unless it has passed. Missing weather should show a sync prompt.
+- [ ] **Weather.** Press DOWN. Read the rain chance and any amber warning in one glance. Check the age and site. Select a forecast hour with START if available.
 - [ ] **After dark.** On Light, find the white sunrise time and read the quieter date below it. Check the bearing and answer separately how long until blue hour. Use your usual backlight level.
 - [ ] **Exit.** BACK returns to Light. A second BACK exits. Verify on the physical watch with the hand you normally use while carrying a camera.
 
