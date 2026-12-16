@@ -26,9 +26,15 @@ Test the middle-left button on the watch. The previous 47 mm build sometimes sta
 | --- | --- | --- |
 | Light | Note the sun dial or GPS prompt. | Light is still visible. |
 | Timing | Press **DOWN** from Light and use **START** to choose a different dawn or dusk. | The same date and window are selected. |
-| Weather | Press **DOWN** from Timing and choose a future hour with **START** if available. | The same hour remains unless it has passed. A sync prompt is fine without weather data. |
+| Weather | Press **DOWN** from Timing and choose a future hour with **START** if available. | The same hour remains while it is still offered. If it expires or disappears, expect current conditions. A sync prompt is fine without weather data. |
 
 If a hold fails, note the page, the watch software version, what appeared while holding and what stayed on screen after release. Use **BACK** from the guide's **START HERE** screen to return to the opening page.
+
+## Clock and forecast checks
+
+- **Forecast refresh.** Just before the hour, use START twice from current conditions to select the second forecast. Note the date and hour. Open the guide, close it after the hour changes and verify the selected time remains. The weather values can update. Repeat with Weather left open. If Garmin withdraws the selected hour or it expires, expect current conditions.
+- **Clock changes.** With a recent GPS fix, check the next sunrise on Light against the same date on Timing. Compare with a local sunrise reference for the shoot location. A countdown measures elapsed time even if the local clock jumps or repeats an hour.
+- **Simulator.** The native tests in `tests/LocalTimeTests.mc` check March and November transitions and a local midnight using fixed San Francisco examples. Run both Solar test targets. No change to the Mac or watch clock is needed.
 
 ## First five minutes
 
