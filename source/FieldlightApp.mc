@@ -20,14 +20,17 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
         view = target;
     }
 
-    // Observe UP without swallowing Garmin's page or native MENU behavior.
+    // Keep Garmin's standalone MENU and swipe behaviors available.
     function onKeyPressed(event) {
-        if (event.getKey() == WatchUi.KEY_UP) { view.beginUp(); }
+        view.keyDown(event.getKey());
         return false;
     }
 
     function onKeyReleased(event) {
-        if (event.getKey() == WatchUi.KEY_UP) { view.endUp(); }
+        var key = event.getKey();
+        if (key == WatchUi.KEY_UP || key == WatchUi.KEY_MENU) {
+            view.releaseUp(key == WatchUi.KEY_MENU);
+        }
         return false;
     }
 

@@ -24,9 +24,12 @@ class FieldView extends WatchUi.View {
     var visible = false;
     var timer as Timer.Timer;
     const HOLD_MS = 600;
+    const RELEASE_TAIL_MS = 150;
     var upTimer as Timer.Timer;
     var upSince;
+    var upPagePending = false;
     var upHandled = false;
+    var upReleasedAt;
     var now;
     var minute;
     var day;
@@ -59,7 +62,7 @@ class FieldView extends WatchUi.View {
 
     function onHide() {
         visible = false;
-        endUp();
+        cancelUp();
         timer.stop();
         cancelFix();
         compass();
@@ -176,41 +179,68 @@ class FieldView extends WatchUi.View {
         }
     }
 
-    // The Solar simulator sends PreviousPage just before releasing UP, even
-    // for a long press. Let only the first action for this press take effect.
-    function beginUp() {
-        if (!visible || upSince != null) { return; }
+    // A new press must work even if the last UP never sent its release.
+    // MENU can also be the long-press part of an UP that is still down.
+    function keyDown(key) {
+        if (key == WatchUi.KEY_MENU) {
+            upReleasedAt = null;
+            return;
+        }
+        cancelUp();
+        if (!visible || key != WatchUi.KEY_UP) { return; }
         upSince = System.getTimer();
-        upHandled = false;
         upTimer.start(method(:heldUp), HOLD_MS, false);
     }
 
-    function endUp() {
-        if (upSince != null) {
-            upTimer.stop();
-            upSince = null;
+    function cancelUp() {
+        if (upSince != null) { upTimer.stop(); }
+        upSince = null;
+        upPagePending = false;
+        upReleasedAt = null;
+        upHandled = false;
+    }
+
+    function releaseUp(menu) {
+        if (upSince == null) { return; }
+        var released = System.getTimer();
+        if (!upHandled) {
+            // The timer may still be queued when the key comes up.
+            if (menu || released - upSince >= HOLD_MS) { showGuide(); }
+            else if (upPagePending) { changePage(-1); }
+            else {
+                // Release came first. Let the upcoming page or MENU
+                // behavior decide instead of guessing that this was a tap.
+                cancelUp();
+                return;
+            }
         }
+        cancelUp();
+        upReleasedAt = released;
+    }
+
+    // Ignore only trailing behavior callbacks. A fresh physical key down
+    // immediately clears this guard, including for fast consecutive taps.
+    function justReleasedUp() {
+        return upReleasedAt != null && System.getTimer() - upReleasedAt < RELEASE_TAIL_MS;
     }
 
     function heldUp() as Void {
-        if (upSince != null) { showGuide(); }
+        if (upSince != null && System.getTimer() - upSince >= HOLD_MS) { showGuide(); }
     }
 
+    // A page callback can arrive while UP is still down. Wait for release
+    // to commit a tap so a hold never moves the underlying page or card.
     function previousPage() {
-        if (upSince != null) {
-            if (upHandled) { return; }
-            if (System.getTimer() - upSince >= HOLD_MS) {
-                showGuide();
-                return;
-            }
-            upHandled = true;
-        }
-        changePage(-1);
+        if (!visible || justReleasedUp()) { return; }
+        if (upSince == null) { changePage(-1); return; }
+        upPagePending = true;
+        heldUp();
     }
 
     // Overlay the guide so a quick lookup preserves the selected forecast or
     // light window. Returning refreshes time-dependent data before redrawing.
     function showGuide() {
+        if (!visible || justReleasedUp()) { return; }
         if (upSince != null) {
             if (upHandled) { return; }
             upHandled = true;

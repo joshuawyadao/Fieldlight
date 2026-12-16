@@ -385,3 +385,157 @@ test('guide preserves timing and weather selections and releases the compass', (
   assert.equal(mock.sensor, null);
   view.onHide();
 });
+
+test('UP holds toggle the guide from every page and retain the underlying choice', () => {
+  for (const targetPage of [0, 1, 2]) {
+    const {mock, fix, FieldlightApp, run} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    mock.position = fix(37.77, -122.42, mock.epoch);
+    mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const up = run('({getKey: () => WatchUi.KEY_UP})');
+    view.onShow();
+    if (targetPage === 1) keys.onNextPage();
+    if (targetPage === 2) keys.onPreviousPage();
+    if (targetPage !== 0) keys.onSelect();
+    const chosen = targetPage === 1 ? view.windowIndex : view.forecastIndex;
+    if (targetPage === 2) assert.equal(chosen, 1, 'start on a future forecast hour');
+    // The guide remembers its situation across openings on the same app run.
+    keys.onMenu();
+    keys.onNextPage();
+    keys.onMenu();
+    assert.equal(view.guide.scene, 1);
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      keys.onKeyPressed(up);
+      mock.millis += 600;
+      mock.oneShot();
+      mock.millis += 2400;
+      assert.equal(view.guide.active, true, `page ${targetPage} hold ${attempt} opens`);
+      keys.onPreviousPage();
+      keys.onKeyReleased(up);
+      assert.equal(view.guide.active, true, 'release does not close the guide');
+      assert.equal(view.guide.scene, 1, 'hold does not change the situation');
+      assert.equal(view.page, targetPage);
+
+      keys.onKeyPressed(up);
+      mock.millis += 600;
+      mock.oneShot();
+      mock.millis += 2400;
+      keys.onMenu();
+      keys.onPreviousPage();
+      keys.onKeyReleased(up);
+      assert.equal(view.guide.active, false, `page ${targetPage} hold ${attempt} closes`);
+      assert.equal(view.page, targetPage);
+      if (targetPage !== 0) {
+        assert.equal(targetPage === 1 ? view.windowIndex : view.forecastIndex, chosen);
+      }
+    }
+    view.onHide();
+  }
+});
+
+test('UP defers a short page action until release and handles incomplete hold callbacks', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  const menu = run('({getKey: () => WatchUi.KEY_MENU})');
+  view.onShow();
+
+  keys.onKeyPressed(up);
+  mock.millis += 200;
+  keys.onPreviousPage();
+  assert.equal(view.page, 0, 'an early page event can still become a hold');
+  mock.millis += 700;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+  keys.onKeyReleased(up);
+  keys.onMenu();
+  keys.onPreviousPage();
+  assert.equal(view.guide.active, true, 'late callbacks cannot reverse a completed hold');
+  assert.equal(view.guide.scene, 0, 'late page events cannot shift the guide card');
+  assert.equal(view.page, 0);
+
+  keys.onKeyPressed(up);
+  mock.millis += 3000;
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false, 'a release detects a hold even if the timer is delayed');
+  assert.equal(view.page, 0);
+
+  keys.onKeyPressed(up);
+  mock.millis += 100;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.page, 2, 'a tap still navigates after previous holds');
+  assert.equal(view.guide.active, false);
+
+  keys.onKeyPressed(up);
+  mock.millis += 3000;
+  mock.oneShot();
+  keys.onKeyReleased(menu); // Exercise a MENU release in place of UP.
+  assert.equal(view.guide.active, true);
+  keys.onKeyPressed(up);
+  mock.millis += 100;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.page, 2, 'a guide tap leaves Weather underneath');
+  assert.equal(view.guide.scene, 5, 'a new UP tap steps back one card after a MENU release');
+  assert.equal(view.guide.active, true);
+
+  keys.onKeyPressed(up);
+  const delayed = mock.oneShot;
+  view.onHide();
+  mock.millis += 800;
+  delayed();
+  assert.equal(view.guide.active, true, 'a hidden view ignores its old hold timer');
+});
+
+test('UP recovers from a missing release and accepts native behaviors after key-up', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  view.onShow();
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+
+  // No release for the first hold. The next physical press still closes it.
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false);
+  mock.millis += 50;
+  keys.onMenu();
+  keys.onPreviousPage();
+  assert.equal(view.guide.active, false);
+  assert.equal(view.page, 0);
+
+  // No page callback yet. An early key-up alone cannot decide tap vs. MENU.
+  keys.onKeyPressed(up);
+  mock.millis += 500;
+  keys.onKeyReleased(up);
+  keys.onMenu();
+  assert.equal(view.guide.active, true);
+  assert.equal(view.page, 0);
+  keys.onBack();
+
+  for (const page of [2, 1]) {
+    keys.onKeyPressed(up);
+    mock.millis += 70;
+    keys.onKeyReleased(up);
+    keys.onPreviousPage();
+    assert.equal(view.page, page, 'a quick tap with release first pages once');
+  }
+  keys.onKeyPressed(up);
+  mock.millis += 80;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  keys.onPreviousPage();
+  assert.equal(view.page, 0, 'a trailing page event cannot repeat a tap');
+  mock.millis += 500;
+  keys.onPreviousPage();
+  assert.equal(view.page, 2, 'standalone previous-page gestures still work');
+  view.onHide();
+});
