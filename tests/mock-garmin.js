@@ -31,15 +31,24 @@ const Gregorian = {
 };
 const Timer = { Timer: class {
   start(callback, delay, repeating) {
-    this.slot = repeating ? 'tick' : 'oneShot';
+    // Expose the independent tick and poll callbacks by their Monkey C names.
+    this.slot = repeating ? callback.name : 'oneShot';
     mock[this.slot] = callback;
+    if (this.slot === 'poll') {
+      mock.pollMs = delay;
+      this.cancel = mock.schedulePoll?.(callback, delay);
+    }
     if (!repeating) mock.delay = delay;
   }
-  stop() { if (this.slot) mock[this.slot] = null; }
+  stop() {
+    this.cancel?.();
+    if (this.slot) mock[this.slot] = null;
+  }
 }};
 const WatchUi = { KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
 const View = { initialize() {} }, BehaviorDelegate = View, AppBase = View;
 const Sensor = { enableSensorEvents(fn) { mock.sensor = fn; } };
+Sensor.getInfo = () => ({accel: mock.accel == null ? null : Array.from(mock.accel)});
 const Position = {
   getInfo: () => mock.position, QUALITY_LAST_KNOWN: 1, QUALITY_POOR: 2,
   LOCATION_DISABLE: 2, LOCATION_ONE_SHOT: 0,

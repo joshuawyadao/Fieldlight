@@ -10,9 +10,10 @@ function boot() {
   return {run, ...run('({Solar, mock, fix, FieldlightApp, Time, FieldScreen})')};
 }
 
-test('execute native solar, weather and guide cases against the host adapter', () => {
+test('execute native solar, weather, guide and camera cases against the host adapter', () => {
   const results = boot().run(cases());
   assert.ok(results.some(([name]) => name === 'guideNavigationTest'));
+  assert.ok(results.some(([name]) => name === 'cameraSmoothingTest'));
   for (const [name, ok] of results) { assert.equal(ok, true, name); }
 });
 
@@ -703,6 +704,7 @@ test('START tap and hold preserve the selected guide and suppress trailing selec
     assert.equal(view.guide.panel, 1);
     keys.onBack();
     assert.equal(mock.rotation, null);
+    assert.equal(mock.poll, null);
     assert.ok(view.guide.active);
     assert.equal(view.camera.active, false);
     keys.onBack();
@@ -745,6 +747,7 @@ for (const size of [260,280]) {
     sample([18,-18],[-999,-999]);
     assert.equal(Math.abs(view.camera.angle),Math.PI);
     sample([600],[800]);
+    view.onUpdate(dc);
     sample([30],[80]);
     send({accelerometerData:null});
     keys.onNextPage();
@@ -756,6 +759,7 @@ for (const size of [260,280]) {
     mock.rotation({accelerometerData:run('({x:[1000],y:[0]})')});
     view.onHide();
     assert.equal(mock.rotation,null);
+    assert.equal(mock.poll,null);
     view.onShow();
     assert.equal(view.camera.angle,locked);
     keys.onBack();
@@ -768,5 +772,71 @@ for (const size of [260,280]) {
     reopened.enterCamera();
     assert.equal(reopened.camera.angle,locked);
     assert.equal(reopened.camera.unlocked,false);
+  });
+}
+
+for (const size of [260, 280]) {
+  test(size + 'px polls at 10 Hz only while unlocked and saves the last visible frame', () => {
+    const {mock, FieldlightApp, run} = boot();
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(size), face = display(size);
+    mock.createBuffer = () => ({getDc: () => face});
+    let visible;
+    dc.drawBitmap2 = (x, y, frame, {transform}) => { visible = transform.angle; };
+    view.onShow();
+    const tick = mock.tick;
+    keys.onMenu();
+    view.enterCamera();
+    view.onUpdate(dc);
+    assert.equal(visible, 0);
+    assert.ok(mock.poll == null);
+    keys.onNextPage();
+    assert.equal(mock.pollMs, 100);
+    assert.equal(mock.tick, tick);
+    const poll = mock.poll;
+    let requests = 0;
+    run('WatchUi').requestUpdate = () => { requests += 1; };
+    mock.accel = [1000, 0, 0];
+    poll();
+    view.onUpdate(dc);
+    const first = visible;
+    assert.ok(first > 0 && first < Math.PI / 2);
+    // The second update comes directly from a timer tick, before any batch.
+    poll();
+    view.onUpdate(dc);
+    assert.ok(visible > first && visible < Math.PI / 2);
+    const locked = visible;
+    assert.equal(requests, 2);
+    mock.rotation({accelerometerData: run('({x:[-1000],y:[0]})')});
+    assert.equal(view.camera.angle, locked, 'late batch must not override polling');
+    for (const reading of [null, [], [1], [40, 60, 997]]) {
+      mock.accel = reading;
+      poll();
+      assert.equal(view.camera.angle, locked);
+    }
+    assert.equal(requests, 2, 'flat, missing and delayed samples need no redraw');
+    mock.accel = [0, 1000, 0];
+    poll();
+    assert.notEqual(view.camera.angle, visible, 'a frame is pending');
+    keys.onNextPage();
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(mock.cameraRadians, locked);
+    poll();
+    view.onUpdate(dc);
+    assert.equal(visible, locked);
+    assert.equal(mock.tick, tick);
+    keys.onNextPage();
+    mock.poll();
+    view.onUpdate(dc);
+    assert.ok(visible < locked);
+    const late = mock.poll;
+    view.onHide();
+    assert.equal(mock.poll, null);
+    late();
+    assert.equal(view.camera.angle, locked);
+    view.onShow();
+    assert.equal(mock.poll, null);
+    assert.equal(view.camera.unlocked, false);
   });
 }

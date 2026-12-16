@@ -34,7 +34,7 @@ export function application() {
 }
 
 export function cases() {
-  const code = portable(['SolarTests.mc', 'WeatherTests.mc', 'GuideTests.mc'].map(read).join('\n'));
+  const code = portable(['SolarTests.mc', 'WeatherTests.mc', 'GuideTests.mc', 'CameraTests.mc'].map(read).join('\n'));
   const names = [...code.matchAll(/^function (\w+Test)\(/gm)].map(m => m[1]);
   return code + '\n[' + names + '].map(fn => [fn.name,fn(null)])';
 }

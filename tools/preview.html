@@ -142,12 +142,19 @@
     return {getDc:()=>buffer,canvas:surface};
   };
   const dc=makeDc(canvas);
-  function feedWrist() {
-    if (!view?.camera?.active || !view.camera.unlocked || !mock.rotation) return;
-    const radians=Number(wrist.value)*Math.PI/180;
-    mock.rotation({accelerometerData:{x:[1000*Math.sin(radians)],
-      y:[1000*Math.cos(radians)],z:[0]}});
-  }
+  mock.schedulePoll=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const interval=setInterval(()=>{
+      if(!active || closed || view!==owner || !owner.camera?.active || !owner.camera.unlocked) return;
+      const radians=Number(wrist.value)*Math.PI/180;
+      mock.accel=[1000*Math.sin(radians),1000*Math.cos(radians),0];
+      const before=owner.camera.angle;
+      callback();
+      if(active && view===owner && owner.camera?.active && owner.camera.angle!==before) paint();
+    },delayMs);
+    return ()=>{active=false;clearInterval(interval);};
+  };
   function sample() {
     mock.offset=-28800;
     mock.epoch=base+Number(time.value)*60;
@@ -222,7 +229,7 @@
     if(page===2 && Number.isInteger(detail) && detail>0 && detail<=view.weather.hours.length) {
       for(let i=0;i<detail;i++) buttons.onSelect();
     }
-    if (!restoring && wasCamera) {view.enterCamera();feedWrist();}
+    if (!restoring && wasCamera) view.enterCamera();
     paint();
   }
   function save() {
@@ -244,7 +251,7 @@
         for(let i=0;i<state.panel;i++) buttons.onSelect();
       }
     }
-    if(state.camera && !state.closed){view.enterCamera();feedWrist();}
+    if(state.camera && !state.closed)view.enterCamera();
     if(state.closed){closed=true;view.onHide();}
     paint();
   }
@@ -272,7 +279,7 @@
       startConsumed=true;
       if(view.camera?.active) buttons.onBack();
       else view.enterCamera();
-      feedWrist();paint();save();
+      paint();save();
     },600);
   });
   for(const event of ['pointerup','pointercancel','pointerleave']) start.addEventListener(event,cancelStartHold);
@@ -285,9 +292,9 @@
       if(action==='start' && startConsumed) {startConsumed=false;return;}
       if(closed){openPage();}
       else if(action==='menu') buttons.onMenu();
-      else if(action==='camera') { if(view.camera?.active) buttons.onBack(); else view.enterCamera();feedWrist(); }
+      else if(action==='camera') { if(view.camera?.active) buttons.onBack(); else view.enterCamera(); }
       else if(action==='up') buttons.onPreviousPage();
-      else if(action==='down') { buttons.onNextPage();feedWrist(); }
+      else if(action==='down') buttons.onNextPage();
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
       else if(action==='start') {
         buttons.onSelect();
@@ -298,7 +305,7 @@
   }
   time.addEventListener('input',()=>openPage(view.page,0,view.guide.scene));
   aim.addEventListener('input',paint);
-  wrist.addEventListener('input',()=>{feedWrist();paint();});
+  wrist.addEventListener('input',()=>{get('[for=fl-wrist]').value = wrist.value + '°';});
   time.addEventListener('change',save);aim.addEventListener('change',save);
   restore(window.openai?.widgetState);
   window.addEventListener('openai:set_globals',event=>{
