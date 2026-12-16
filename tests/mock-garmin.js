@@ -6,23 +6,38 @@ Array.prototype.size = function () { return this.length; };
 Array.prototype.add = Array.prototype.push;
 Array.prototype.remove = function (value) { this.splice(this.indexOf(value), 1); };
 
-const mock = { epoch: 0, offset: 0, position: null, sensor: null, gps: null, current: null, hours: [] };
+const mock = { epoch: 0, millis: 0, offset: 0, position: null, sensor: null, gps: null, current: null, hours: [] };
 const Time = {
   now: () => new Time.Moment(mock.epoch),
   Moment: class { constructor(at) { this.value = () => at; } }
 };
 const Gregorian = {
+  localMoment(location, moment) {
+    return location.timeZone ? {timeZone: location.timeZone, moment} : null;
+  },
   info(moment) {
+    if (moment.timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: moment.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+        month: 'numeric', day: 'numeric'
+      }).formatToParts(moment.moment.value() * 1000);
+      const number = type => Number(parts.find(part => part.type === type).value);
+      return {hour: number('hour'), min: number('minute'), month: number('month'), day: number('day')};
+    }
     const date = new Date((moment.value() + mock.offset) * 1000);
     return { hour: date.getUTCHours(), min: date.getUTCMinutes(),
       month: date.getUTCMonth() + 1, day: date.getUTCDate() };
   }
 };
 const Timer = { Timer: class {
-  start(callback) { mock.tick = callback; }
-  stop() { mock.tick = null; }
+  start(callback, delay, repeating) {
+    this.slot = repeating ? 'tick' : 'oneShot';
+    mock[this.slot] = callback;
+    if (!repeating) mock.delay = delay;
+  }
+  stop() { if (this.slot) mock[this.slot] = null; }
 }};
-const WatchUi = { requestUpdate() {} };
+const WatchUi = { KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
 const View = { initialize() {} }, BehaviorDelegate = View, AppBase = View;
 const Sensor = { enableSensorEvents(fn) { mock.sensor = fn; } };
 const Position = {
@@ -30,12 +45,14 @@ const Position = {
   LOCATION_DISABLE: 2, LOCATION_ONE_SHOT: 0,
   enableLocationEvents(type, fn) { mock.gps = fn; }
 };
-function fix(lat, lon, at) {
+function fix(lat, lon, at, timeZone = null) {
   return { when: new Time.Moment(at), accuracy: 4, position: {
+    timeZone,
     toDegrees: () => [lat, lon], toRadians: () => [lat * Solar.RAD, lon * Solar.RAD]
   }};
 }
-const System = { getDeviceSettings: () => ({ distanceUnits: 1 }), UNIT_STATUTE: 1 };
+const System = { getTimer: () => mock.millis,
+  getDeviceSettings: () => ({ distanceUnits: 1 }), UNIT_STATUTE: 1 };
 const Weather = { getCurrentConditions: () => mock.current, getHourlyForecast: () => mock.hours };
 const Graphics = { COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
   FONT_XTINY: 14, FONT_TINY: 16, FONT_SMALL: 19, FONT_MEDIUM: 23, FONT_LARGE: 31 };

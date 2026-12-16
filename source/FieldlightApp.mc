@@ -20,8 +20,22 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
         view = target;
     }
 
+    // Keep Garmin's standalone MENU and swipe behaviors available.
+    function onKeyPressed(event) {
+        view.keyDown(event.getKey());
+        return false;
+    }
+
+    function onKeyReleased(event) {
+        var key = event.getKey();
+        if (key == WatchUi.KEY_UP || key == WatchUi.KEY_MENU) {
+            view.releaseUp(key == WatchUi.KEY_MENU);
+        }
+        return false;
+    }
+
     function onPreviousPage() {
-        view.changePage(-1);
+        view.previousPage();
         return true;
     }
 

@@ -70,7 +70,7 @@ test('GPS timeout, retry, heading release, midnight, weather access and exit', (
   mock.sensor({heading:Math.PI / 2});
   assert.equal(view.heading, 90);
   const next = view.upcoming[0];
-  assert.equal(FieldScreen.date(next), '12/13');
+  assert.equal(FieldScreen.date(FieldScreen.localInfo(next, view.location)), '12/13');
   mock.epoch += 120;
   mock.tick();
   assert.equal(view.upcoming[0], next);
@@ -97,11 +97,17 @@ test('GPS timeout, retry, heading release, midnight, weather access and exit', (
 // The SDK simulator and real hardware are still needed for exact font metrics.
 function display(size) {
   const rows = [];
+  const styles = [];
+  let color;
   return {
-    rows, getWidth: () => size, getFontHeight: n => n * 1.15,
+    rows, styles, getWidth: () => size, getFontHeight: n => n * 1.15,
     getTextWidthInPixels: (text, n) => text.length * n * 0.58,
-    setColor() {}, setPenWidth() {}, drawLine() {}, fillCircle() {},
-    clear() { rows.length = 0; },
+    setColor(ink, background) {
+      color = ink;
+      if (background !== -1) assert.equal(background, 0);
+    },
+    setPenWidth() {}, drawLine() {}, fillCircle() {},
+    clear() { rows.length = styles.length = 0; },
     drawText(x, y, font, text) {
       const height = this.getFontHeight(font);
       const width = this.getTextWidthInPixels(text, font);
@@ -110,11 +116,95 @@ function display(size) {
       assert.ok(Math.hypot(width / 2, edge) <= size / 2, text);
       assert.doesNotMatch(text, /NaN|undefined|null/);
       rows.push(text);
+      styles.push({color, font});
     }
   };
 }
 
 for (const size of [260, 280]) {
+  test(size + 'px stale, remote and incomplete weather lead with a warning, including forecasts', () => {
+    const {FieldlightApp, FieldScreen, mock, run} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00Z') / 1000;
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(size);
+    view.onShow();
+    keys.onPreviousPage();
+    const hours = run('[[mock.epoch + 3600, 95, 90, 5, 90]]');
+    for (const [age, distance, warning] of [
+      [3600, 40233.6, null], [3601, 1000, 'OLD DATA'], [30, 149000, 'FAR SITE'],
+      [null, null, 'VERIFY'], [-1, 1000, 'VERIFY'], [7200, 149000, 'FAR SITE']
+    ]) {
+      const observed = age === null ? null : mock.epoch - age;
+      view.weather.applyData(mock.epoch, [6, 15, 270, 98, 80, observed], hours, distance, true);
+      for (const future of [false, true]) {
+        view.onUpdate(dc);
+        assert.equal(dc.rows[0], warning ?? (future ? 'FORECAST' : 'WEATHER'));
+        assert.equal(dc.styles[0].color, warning ? FieldScreen.GOLD : FieldScreen.SKY);
+        if (warning) assert.ok(dc.styles[0].font >= dc.styles[3].font);
+        assert.match(dc.rows[1], future ? /12\/12.*17:35/ : /Thunderstorms/);
+        assert.equal(dc.rows[3], future ? 'Precip 95%' : 'Precip 80%');
+        assert.ok(dc.rows[5].includes(view.weather.age));
+        assert.equal(dc.rows[6], view.weather.distance);
+        keys.onSelect();
+      }
+    }
+    view.onHide();
+  });
+
+  test(size + 'px sunrise time leads at night with a separate bearing and blue countdown', () => {
+    const {mock, fix, FieldlightApp, FieldScreen} = boot();
+    mock.offset = -28800;
+    mock.epoch = Date.parse('2026-12-12T21:00:00-08:00') / 1000;
+    mock.position = fix(37.7749, -122.4194, mock.epoch - 1800);
+    const [view] = new FieldlightApp().getInitialView();
+    view.onShow();
+    const dc = display(size);
+    for (const heading of [null, Math.PI]) {
+      mock.sensor({heading});
+      view.onUpdate(dc);
+      assert.deepEqual(dc.rows.slice(0, 4), ['NEXT SUNRISE', '07:17', '12/13', '119° ESE']);
+      assert.equal(dc.styles[1].color, FieldScreen.WHITE);
+      assert.equal(dc.styles[2].color, FieldScreen.MUTED);
+      assert.ok(dc.styles[1].font > dc.styles[2].font);
+      assert.match(dc.rows[4], /^Blue in /);
+      assert.equal(dc.styles[4].color, FieldScreen.SKY);
+      assert.equal(dc.rows[5], 'Refresh GPS 30m');
+      assert.equal(dc.styles[5].color, FieldScreen.GOLD);
+    }
+    view.onHide();
+  });
+
+  test(size + 'px direction stays readable through jitter while the dot tracks each degree', () => {
+    const {mock, fix, FieldlightApp} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    mock.position = fix(37.7749, -122.4194, mock.epoch);
+    const [view, buttons] = new FieldlightApp().getInitialView();
+    view.onShow();
+    const dc = display(size);
+    let dot;
+    dc.fillCircle = (x, y, r) => { if (r === 8) dot = [x, y]; };
+    function aim(heading, expected) {
+      dot = null;
+      mock.sensor({heading: heading === null ? null : heading * Math.PI / 180});
+      view.onUpdate(dc);
+      assert.equal(dc.rows[3], expected);
+      return dot;
+    }
+    const first = aim(178, 'Side right');
+    assert.ok(first);
+    assert.notDeepEqual(aim(179, 'Side right'), first);
+    assert.deepEqual(aim(178, 'Side right'), first);
+    aim(179, 'Side right');
+    aim(185, 'Rim right');
+    aim(178, 'Rim right');
+    assert.equal(aim(null, 'True bearing'), null);
+    aim(178, 'Side right');
+    buttons.onMenu();
+    buttons.onBack();
+    aim(179, 'Rim right');
+    view.onHide();
+  });
+
   test(size + 'px guide covers every situation and panel with no GPS or weather', () => {
     const {mock, FieldlightApp} = boot();
     mock.epoch = 1797116400;
@@ -187,13 +277,13 @@ for (const size of [260, 280]) {
       observationLocationPosition: fix(36, -121, mock.epoch).position};
     mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600),precipitationChance:i*10}))');
     buttons.onPreviousPage();
-    assert.match(read(), /Scattered showers.*Precip 60%.*Far site/);
+    assert.match(read(), /^FAR SITE.*Showers.*Precip 60%.*1 hr ago.*mi away/);
     for (const pct of [10,20,30]) {
       buttons.onSelect();
-      assert.match(read(), new RegExp('FORECAST.*Precip ' + pct + '%'));
+      assert.match(read(), new RegExp('^FAR SITE.*Fcst.*Precip ' + pct + '%.*Obs'));
     }
     buttons.onSelect();
-    assert.match(read(), /^WEATHER/);
+    assert.match(read(), /^FAR SITE.*Showers/);
     buttons.onBack();
     mock.epoch += 3600;
     mock.tick();
@@ -205,6 +295,199 @@ for (const size of [260, 280]) {
     view.onHide();
   });
 }
+
+test('UP taps page once, holds toggle once, and native MENU still works', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  const menu = run('({getKey: () => WatchUi.KEY_MENU})');
+  view.onShow();
+  // Both Solar profiles send the page callback just before key release.
+  keys.onKeyPressed(up);
+  assert.equal(mock.delay, 600);
+  mock.millis += 599;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(mock.oneShot, null);
+  assert.equal(view.page, 2);
+  assert.equal(view.guide.active, false);
+
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+  mock.millis += 2400;
+  keys.onMenu();
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, true);
+  assert.equal(view.guide.scene, 0);
+  // The release can arrive before the timer callback gets scheduled.
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false);
+  assert.equal(view.page, 2);
+
+  keys.onKeyPressed(up);
+  keys.onMenu();
+  mock.millis += 1000;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, true);
+  keys.onKeyPressed(menu);
+  keys.onMenu();
+  keys.onKeyReleased(menu);
+  assert.equal(view.guide.active, false);
+  keys.onPreviousPage();
+  assert.equal(view.page, 1);
+  assert.equal(typeof mock.tick, 'function');
+  keys.onKeyPressed(up);
+  const delayed = mock.oneShot;
+  view.onHide();
+  assert.equal(mock.oneShot, null);
+  delayed();
+  assert.equal(view.guide.active, false);
+});
+
+for (const [instant, offset, day, blue, sunrise, golden, sunset, remaining] of [
+  ['2026-03-08T09:30Z', -8, '3/8', '07:05 - 07:15', '07:31', '07:15 - 08:06', '19:10', '4h 35m'],
+  ['2026-11-01T08:30Z', -7, '11/1', '06:08 - 06:19', '06:35', '06:19 - 07:12', '17:11', '5h 39m']
+]) {
+  test('daylight saving uses the event clock on Light and Timing for ' + day, () => {
+    const {mock, fix, FieldlightApp} = boot();
+    mock.epoch = Date.parse(instant) / 1000;
+    mock.offset = offset * 3600;
+    mock.position = fix(37.77, -122.42, mock.epoch, 'America/Los_Angeles');
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(260);
+    view.onShow();
+    view.onUpdate(dc);
+    assert.deepEqual(dc.rows.slice(0, 3), ['NEXT SUNRISE', sunrise, day]);
+    assert.equal(dc.rows[4], 'Blue in ' + remaining);
+    keys.onNextPage();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[0], day + '  DAWN');
+    assert.equal(dc.rows[2], blue);
+    assert.ok(dc.rows[3].startsWith('Sunrise ' + sunrise));
+    assert.equal(dc.rows[5], golden);
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.ok(dc.rows[3].startsWith('Sunset ' + sunset));
+    view.onHide();
+  });
+}
+
+test('forecast follows the spring clock change and falls back if the fix expires', () => {
+  const {mock, fix, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-03-08T09:30Z') / 1000;
+  mock.offset = -8 * 3600;
+  mock.position = fix(37.77, -122.42, mock.epoch - 3540, 'America/Los_Angeles');
+  mock.hours = run('[{forecastTime: new Time.Moment(mock.epoch + 1800)}]');
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const dc = display(280);
+  view.onShow();
+  keys.onPreviousPage();
+  keys.onSelect();
+  view.onUpdate(dc);
+  assert.equal(dc.rows[1], 'Fcst 3/8 03:00');
+  mock.epoch += 60;
+  mock.tick();
+  view.onUpdate(dc);
+  assert.equal(view.location, null);
+  assert.equal(dc.rows[1], 'Fcst 3/8 02:00');
+  view.onHide();
+});
+
+test('forecast keeps the second 01:00 when the first 01:00 expires in autumn', () => {
+  const {mock, fix, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-11-01T07:59Z') / 1000;
+  mock.offset = -7 * 3600;
+  mock.position = fix(37.77, -122.42, mock.epoch, 'America/Los_Angeles');
+  mock.hours = run(`[1,61,121].map((minutes,i)=>({
+    forecastTime: new Time.Moment(mock.epoch + minutes * 60), precipitationChance: 10 + i
+  }))`);
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const dc = display(260);
+  view.onShow();
+  keys.onPreviousPage();
+  for (const rain of [10, 11]) {
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], 'Fcst 11/1 01:00');
+    assert.equal(dc.rows[3], 'Precip ' + rain + '%');
+  }
+  keys.onMenu();
+  mock.epoch += 60;
+  keys.onMenu();
+  view.onUpdate(dc);
+  assert.equal(dc.rows[1], 'Fcst 11/1 01:00');
+  assert.equal(dc.rows[3], 'Precip 11%');
+  view.onHide();
+});
+
+for (const mode of ['minute refresh', 'guide return', 'shorter feed']) {
+  test('forecast keeps its timestamp and uses fresh values on ' + mode, () => {
+    const {mock, FieldlightApp, run} = boot();
+    mock.epoch = Date.parse('2026-12-16T14:59:00Z') / 1000;
+    mock.current = run('({condition: 0, observationTime: new Time.Moment(mock.epoch)})');
+    mock.hours = run(`[1, 61, 121].map((minutes, i) => ({
+      forecastTime: new Time.Moment(mock.epoch + minutes * 60), precipitationChance: 10 + i
+    }))`);
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(260);
+    view.onShow();
+    keys.onPreviousPage();
+    keys.onSelect();
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], '12/16 16:00');
+    assert.equal(dc.rows[3], 'Precip 11%');
+    if (mode !== 'minute refresh') { keys.onMenu(); }
+    mock.hours[1].precipitationChance = 35;
+    if (mode === 'shorter feed') { mock.hours = mock.hours.slice(1, 2); }
+    mock.epoch += 60;
+    mock.tick();
+    if (mode === 'guide return') { keys.onMenu(); }
+    if (mode === 'shorter feed') { keys.onBack(); }
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], '12/16 16:00');
+    assert.equal(dc.rows[3], 'Precip 35%');
+
+    // Expiry must leave current conditions selected, even if 17:00 is available.
+    mock.epoch += 3600;
+    mock.tick();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], 'Clear');
+    assert.equal(view.forecastIndex, 0);
+    view.onHide();
+  });
+}
+
+test('a withdrawn forecast falls back to current conditions until the next START', () => {
+  const {mock, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-12-16T14:00:00Z') / 1000;
+  mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+  const [view, keys] = new FieldlightApp().getInitialView();
+  view.onShow();
+  keys.onPreviousPage();
+  keys.onSelect();
+  mock.hours.shift();
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  keys.onSelect();
+  assert.equal(view.forecastIndex, 1);
+  mock.hours.length = 0;
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  view.onHide();
+});
 
 test('guide preserves timing and weather selections and releases the compass', () => {
   const {mock, fix, FieldlightApp, run} = boot();
@@ -238,5 +521,159 @@ test('guide preserves timing and weather selections and releases the compass', (
   keys.onBack();
   assert.equal(view.coords, null);
   assert.equal(mock.sensor, null);
+  view.onHide();
+});
+
+test('UP holds toggle the guide from every page and retain the underlying choice', () => {
+  for (const targetPage of [0, 1, 2]) {
+    const {mock, fix, FieldlightApp, run} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    mock.position = fix(37.77, -122.42, mock.epoch);
+    mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const up = run('({getKey: () => WatchUi.KEY_UP})');
+    view.onShow();
+    if (targetPage === 1) keys.onNextPage();
+    if (targetPage === 2) keys.onPreviousPage();
+    if (targetPage !== 0) keys.onSelect();
+    const chosen = targetPage === 1 ? view.windowIndex : view.forecastIndex;
+    if (targetPage === 2) assert.equal(chosen, 1, 'start on a future forecast hour');
+    // The guide remembers its situation across openings on the same app run.
+    keys.onMenu();
+    keys.onNextPage();
+    keys.onMenu();
+    assert.equal(view.guide.scene, 1);
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      keys.onKeyPressed(up);
+      mock.millis += 600;
+      mock.oneShot();
+      mock.millis += 2400;
+      assert.equal(view.guide.active, true, `page ${targetPage} hold ${attempt} opens`);
+      keys.onPreviousPage();
+      keys.onKeyReleased(up);
+      assert.equal(view.guide.active, true, 'release does not close the guide');
+      assert.equal(view.guide.scene, 1, 'hold does not change the situation');
+      assert.equal(view.page, targetPage);
+
+      keys.onKeyPressed(up);
+      mock.millis += 600;
+      mock.oneShot();
+      mock.millis += 2400;
+      keys.onMenu();
+      keys.onPreviousPage();
+      keys.onKeyReleased(up);
+      assert.equal(view.guide.active, false, `page ${targetPage} hold ${attempt} closes`);
+      assert.equal(view.page, targetPage);
+      if (targetPage !== 0) {
+        assert.equal(targetPage === 1 ? view.windowIndex : view.forecastIndex, chosen);
+      }
+    }
+    view.onHide();
+  }
+});
+
+test('UP defers a short page action until release and handles incomplete hold callbacks', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  const menu = run('({getKey: () => WatchUi.KEY_MENU})');
+  view.onShow();
+
+  keys.onKeyPressed(up);
+  mock.millis += 200;
+  keys.onPreviousPage();
+  assert.equal(view.page, 0, 'an early page event can still become a hold');
+  mock.millis += 700;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+  keys.onKeyReleased(up);
+  keys.onMenu();
+  keys.onPreviousPage();
+  assert.equal(view.guide.active, true, 'late callbacks cannot reverse a completed hold');
+  assert.equal(view.guide.scene, 0, 'late page events cannot shift the guide card');
+  assert.equal(view.page, 0);
+
+  keys.onKeyPressed(up);
+  mock.millis += 3000;
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false, 'a release detects a hold even if the timer is delayed');
+  assert.equal(view.page, 0);
+
+  keys.onKeyPressed(up);
+  mock.millis += 100;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.page, 2, 'a tap still navigates after previous holds');
+  assert.equal(view.guide.active, false);
+
+  keys.onKeyPressed(up);
+  mock.millis += 3000;
+  mock.oneShot();
+  keys.onKeyReleased(menu); // Exercise a MENU release in place of UP.
+  assert.equal(view.guide.active, true);
+  keys.onKeyPressed(up);
+  mock.millis += 100;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  assert.equal(view.page, 2, 'a guide tap leaves Weather underneath');
+  assert.equal(view.guide.scene, 5, 'a new UP tap steps back one card after a MENU release');
+  assert.equal(view.guide.active, true);
+
+  keys.onKeyPressed(up);
+  const delayed = mock.oneShot;
+  view.onHide();
+  mock.millis += 800;
+  delayed();
+  assert.equal(view.guide.active, true, 'a hidden view ignores its old hold timer');
+});
+
+test('UP recovers from a missing release and accepts native behaviors after key-up', () => {
+  const {mock, FieldlightApp, run} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const up = run('({getKey: () => WatchUi.KEY_UP})');
+  view.onShow();
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  assert.equal(view.guide.active, true);
+
+  // No release for the first hold. The next physical press still closes it.
+  keys.onKeyPressed(up);
+  mock.millis += 600;
+  mock.oneShot();
+  keys.onKeyReleased(up);
+  assert.equal(view.guide.active, false);
+  mock.millis += 50;
+  keys.onMenu();
+  keys.onPreviousPage();
+  assert.equal(view.guide.active, false);
+  assert.equal(view.page, 0);
+
+  // No page callback yet. An early key-up alone cannot decide tap vs. MENU.
+  keys.onKeyPressed(up);
+  mock.millis += 500;
+  keys.onKeyReleased(up);
+  keys.onMenu();
+  assert.equal(view.guide.active, true);
+  assert.equal(view.page, 0);
+  keys.onBack();
+
+  for (const page of [2, 1]) {
+    keys.onKeyPressed(up);
+    mock.millis += 70;
+    keys.onKeyReleased(up);
+    keys.onPreviousPage();
+    assert.equal(view.page, page, 'a quick tap with release first pages once');
+  }
+  keys.onKeyPressed(up);
+  mock.millis += 80;
+  keys.onPreviousPage();
+  keys.onKeyReleased(up);
+  keys.onPreviousPage();
+  assert.equal(view.page, 0, 'a trailing page event cannot repeat a tap');
+  mock.millis += 500;
+  keys.onPreviousPage();
+  assert.equal(view.page, 2, 'standalone previous-page gestures still work');
   view.onHide();
 });

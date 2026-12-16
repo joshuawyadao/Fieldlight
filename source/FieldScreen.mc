@@ -71,14 +71,24 @@ module FieldScreen {
         return points[Math.floor((az + 11.25) / 22.5).toNumber() % 16];
     }
 
-    function clock(epoch) {
-        if (epoch == null) { return "--:--"; }
-        var local = Gregorian.info(new Time.Moment(epoch + 30), Time.FORMAT_SHORT);
+    // Resolve each rounded instant separately. The next sunrise or forecast
+    // can be on the other side of a clock change from the current watch time.
+    function localInfo(epoch, location) {
+        if (epoch == null) { return null; }
+        var instant = new Time.Moment(epoch + 30);
+        if (location != null) {
+            var zoned = Gregorian.localMoment(location, instant);
+            if (zoned != null) { return Gregorian.info(zoned, Time.FORMAT_SHORT); }
+        }
+        return Gregorian.info(instant, Time.FORMAT_SHORT);
+    }
+
+    function clock(local) {
+        if (local == null) { return "--:--"; }
         return local.hour.format("%02d") + ":" + local.min.format("%02d");
     }
 
-    function date(epoch) {
-        var local = Gregorian.info(new Time.Moment(epoch + 30), Time.FORMAT_SHORT);
+    function date(local) {
         return local.month.toString() + "/" + local.day.toString();
     }
 
@@ -97,6 +107,7 @@ module FieldScreen {
         if (v.seeking != null) { return "Finding GPS"; }
         if (v.failed) { return "Retry GPS"; }
         var age = (v.now - v.fixTime) / 60;
+        if (age >= 30) { return "Refresh GPS " + age.toNumber().toString() + "m"; }
         return age < 1 ? "GPS now" : "GPS " + age.toNumber().toString() + "m ago";
     }
 
@@ -107,6 +118,7 @@ module FieldScreen {
         var sub = alt < 0 ? "At horizon" : degree(alt) + " high";
         var tint = alt < -4 ? SKY : GOLD;
         var note = "True bearing";
+        var sunrise = null;
         if (alt < -0.833) {
             sub = degree(-alt) + " below";
             note = "Below horizon";
@@ -117,22 +129,24 @@ module FieldScreen {
                     if (rise != null && rise > v.now) {
                         az = Solar.position(rise, here[0], here[1])[0];
                         title = "NEXT SUNRISE";
-                        sub = clock(rise) + "  /  " + date(rise);
-                        note = "Rise direction";
+                        var local = localInfo(rise, v.location);
+                        sunrise = clock(local);
+                        sub = date(local);
                         break;
                     }
                 }
             }
         } else if (v.heading != null) {
-            note = alt > 80 ? "Overhead" : Solar.lighting(az - v.heading);
+            note = alt > 80 ? "Overhead" : v.lightingLabel(az);
         }
         var angle = v.heading == null ? null : Solar.wrap(az - v.heading);
         if (angle == null) { note = "True bearing"; }
         dial(dc, angle);
         line(dc, 47, title, 1, tint);
-        line(dc, 82, degree(Math.round(az).toNumber() % 360) + " " + compassPoint(az), 4, WHITE);
+        var bearing = degree(Math.round(az).toNumber() % 360) + " " + compassPoint(az);
+        line(dc, 82, sunrise == null ? bearing : sunrise, 4, WHITE);
         line(dc, 114, sub, 2, MUTED);
-        line(dc, 147, note, 3, WHITE);
+        line(dc, 147, sunrise == null ? note : bearing, 3, WHITE);
         line(dc, 181, countdown(v.upcoming, v.now), 1, tint);
         line(dc, 211, locationLabel(v), 0, v.failed || v.now - v.fixTime >= 1800 ? GOLD : MUTED);
     }
@@ -145,21 +159,25 @@ module FieldScreen {
         var index = v.windowIndex;
         var am = index % 2 == 0;
         var t = v.schedule[index];
+        var times = [null, null, null, null];
         var anchor = null;
         for (var i = 0; i < 4; i += 1) {
-            if (t[i] != null) { anchor = t[i]; }
+            var local = localInfo(t[i], v.location);
+            times[i] = local;
+            if (local != null) { anchor = local; }
         }
         if (anchor == null) {
-            anchor = (v.day + (index / 2).toNumber()) * 86400 + 43200
+            var noon = (v.day + (index / 2).toNumber()) * 86400 + 43200
                 - Math.round(here[1] * 240).toNumber();
+            anchor = localInfo(noon, v.location);
         }
-        var label = (am ? "Sunrise " : "Sunset ") + clock(t[2]);
+        var label = (am ? "Sunrise " : "Sunset ") + clock(times[2]);
         if (t[2] != null) {
             var az = Solar.position(t[2], here[0], here[1])[0];
             label += "  " + degree(Math.round(az).toNumber() % 360);
         }
-        var gold = am ? span(t[1], t[3]) : span(t[3], t[1]);
-        var blue = am ? span(t[0], t[1]) : span(t[1], t[0]);
+        var gold = am ? span(times[1], times[3]) : span(times[3], times[1]);
+        var blue = am ? span(times[0], times[1]) : span(times[1], times[0]);
         line(dc, 33, date(anchor) + (am ? "  DAWN" : "  DUSK"), 1, WHITE);
         line(dc, 65, am ? "BLUE HOUR" : "GOLDEN HOUR", 1, am ? SKY : GOLD);
         line(dc, 92, am ? blue : gold, 3, WHITE);
@@ -176,16 +194,24 @@ module FieldScreen {
         var row = future ? wx.hours[index - 1] : [null, wx.rain, wx.cloud, wx.wind];
         var warning = wx.isStale || wx.isRemote;
         var title = future ? "FORECAST" : "WEATHER";
-        var subtitle = future ? date(row[0]) + "  " + clock(row[0]) : wx.condition;
+        var subtitle = wx.condition;
+        if (future) {
+            var local = localInfo(row[0], v.location);
+            subtitle = date(local) + " " + clock(local);
+        }
         var status = future ? "Obs  " + wx.age : wx.age;
-        if (wx.isRemote) { status = "Far site  " + wx.age; }
-        else if (wx.isStale) { status = "Check  " + wx.age; }
-        line(dc, 32, title, 1, SKY);
-        line(dc, 65, subtitle, 3, WHITE);
-        line(dc, 103, "Cloud " + row[2], 2, WHITE);
-        line(dc, 132, "Precip " + row[1], 2, SKY);
-        line(dc, 161, "Wind " + row[3], 2, WHITE);
-        line(dc, 193, status, 0, warning ? GOLD : MUTED);
+        if (warning) {
+            title = wx.isRemote ? "FAR SITE" : (wx.isOld ? "OLD DATA" : "VERIFY");
+            if (future) { subtitle = "Fcst " + subtitle; }
+        }
+        if (subtitle.equals("Scattered showers")) { subtitle = "Showers"; }
+        // Move warnings inward so the curved edge allows a full-size label.
+        line(dc, warning ? 44 : 32, title, warning ? 2 : 1, warning ? GOLD : SKY);
+        line(dc, warning ? 75 : 65, subtitle, warning ? 2 : 3, WHITE);
+        line(dc, 106, "Cloud " + row[2], 2, WHITE);
+        line(dc, 135, "Precip " + row[1], 2, SKY);
+        line(dc, 164, "Wind " + row[3], 2, WHITE);
+        line(dc, 195, status, 0, warning ? GOLD : MUTED);
         line(dc, 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
     }
 

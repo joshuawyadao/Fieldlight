@@ -35,3 +35,41 @@ function solarLightTest(logger) {
     Test.assertEqual(Solar.phase(12), "DAYLIGHT");
     return true;
 }
+
+(:test)
+function stableLightingWordsTest(logger) {
+    // Repeated one-degree heading changes at the side/rim boundary should
+    // leave the words stable until they cross the three-degree buffer.
+    var words = Solar.lightingStable(60, null);
+    Test.assertEqual(words, "Side right");
+    words = Solar.lightingStable(59, words);
+    Test.assertEqual(words, "Side right");
+    words = Solar.lightingStable(60, words);
+    Test.assertEqual(words, "Side right");
+    words = Solar.lightingStable(55, words);
+    Test.assertEqual(words, "Rim right");
+    words = Solar.lightingStable(59, words);
+    Test.assertEqual(words, "Rim right");
+    words = Solar.lightingStable(64, words);
+    Test.assertEqual(words, "Side right");
+
+    // Both sides, due north and a large turn retain the correct sign.
+    Test.assertEqual(Solar.lightingStable(-60, "Side left"), "Side left");
+    Test.assertEqual(Solar.lightingStable(-56, "Side left"), "Rim left");
+    Test.assertEqual(Solar.lightingStable(-59, "Rim left"), "Rim left");
+    Test.assertEqual(Solar.lightingStable(-64, "Rim left"), "Side left");
+    Test.assertEqual(Solar.lightingStable(32, "Backlight"), "Backlight");
+    Test.assertEqual(Solar.lightingStable(34, "Backlight"), "Rim right");
+    Test.assertEqual(Solar.lightingStable(122, "Side right"), "Side right");
+    Test.assertEqual(Solar.lightingStable(124, "Side right"), "Front right");
+    Test.assertEqual(Solar.lightingStable(149, "Front light"), "Front light");
+    Test.assertEqual(Solar.lightingStable(146, "Front light"), "Front right");
+    Test.assertEqual(Solar.lightingStable(-179, "Front light"), "Front light");
+    Test.assertEqual(Solar.lightingStable(179, "Front light"), "Front light");
+    Test.assertEqual(Solar.lightingStable(361, "Backlight"), "Backlight");
+    Test.assertEqual(Solar.lightingStable(100, "Rim right"), "Side right");
+
+    // Clearing the remembered word starts from the current raw angle.
+    Test.assertEqual(Solar.lightingStable(59, null), "Rim right");
+    return true;
+}
