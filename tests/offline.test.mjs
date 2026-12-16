@@ -351,6 +351,68 @@ test('UP taps page once, holds toggle once, and native MENU still works', () => 
   assert.equal(view.guide.active, false);
 });
 
+for (const mode of ['minute refresh', 'guide return', 'shorter feed']) {
+  test('forecast keeps its timestamp and uses fresh values on ' + mode, () => {
+    const {mock, FieldlightApp, run} = boot();
+    mock.epoch = Date.parse('2026-12-16T14:59:00Z') / 1000;
+    mock.current = run('({condition: 0, observationTime: new Time.Moment(mock.epoch)})');
+    mock.hours = run(`[1, 61, 121].map((minutes, i) => ({
+      forecastTime: new Time.Moment(mock.epoch + minutes * 60), precipitationChance: 10 + i
+    }))`);
+    const [view, keys] = new FieldlightApp().getInitialView();
+    const dc = display(260);
+    view.onShow();
+    keys.onPreviousPage();
+    keys.onSelect();
+    keys.onSelect();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], '12/16 16:00');
+    assert.equal(dc.rows[3], 'Precip 11%');
+    if (mode !== 'minute refresh') { keys.onMenu(); }
+    mock.hours[1].precipitationChance = 35;
+    if (mode === 'shorter feed') { mock.hours = mock.hours.slice(1, 2); }
+    mock.epoch += 60;
+    mock.tick();
+    if (mode === 'guide return') { keys.onMenu(); }
+    if (mode === 'shorter feed') { keys.onBack(); }
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], '12/16 16:00');
+    assert.equal(dc.rows[3], 'Precip 35%');
+
+    // Expiry must leave current conditions selected, even if 17:00 is available.
+    mock.epoch += 3600;
+    mock.tick();
+    view.onUpdate(dc);
+    assert.equal(dc.rows[1], 'Clear');
+    assert.equal(view.forecastIndex, 0);
+    view.onHide();
+  });
+}
+
+test('a withdrawn forecast falls back to current conditions until the next START', () => {
+  const {mock, FieldlightApp, run} = boot();
+  mock.epoch = Date.parse('2026-12-16T14:00:00Z') / 1000;
+  mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+  const [view, keys] = new FieldlightApp().getInitialView();
+  view.onShow();
+  keys.onPreviousPage();
+  keys.onSelect();
+  mock.hours.shift();
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  keys.onSelect();
+  assert.equal(view.forecastIndex, 1);
+  mock.hours.length = 0;
+  mock.epoch += 60;
+  mock.tick();
+  assert.equal(view.forecastIndex, 0);
+  view.onHide();
+});
+
 test('guide preserves timing and weather selections and releases the compass', () => {
   const {mock, fix, FieldlightApp, run} = boot();
   mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;

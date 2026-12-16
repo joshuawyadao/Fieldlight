@@ -34,6 +34,16 @@ class FieldWeather {
         hours = [];
     }
 
+    // Match the selected hour by its timestamp as Garmin refreshes the list.
+    // Zero means current conditions or no match.
+    function indexForTime(epoch) as Number {
+        if (epoch == null) { return 0; }
+        for (var i = 0; i < hours.size(); i += 1) {
+            if (hours[i][0] == epoch) { return i + 1; }
+        }
+        return 0;
+    }
+
     // now is Unix seconds. location may be null while GPS is acquiring.
     function refresh(now, location as Position.Location?) {
         var current = Weather.getCurrentConditions();

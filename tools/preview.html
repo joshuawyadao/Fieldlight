@@ -162,7 +162,10 @@
       button.disabled=closed && button.dataset.action!=='start';
     }
   }
-  function openPage(page=0,detail=0,scene=0,keepTiming=false) {
+  function openPage(page=0,detail=0,scene=0,restoring=false) {
+    // The time slider rebuilds the sample feed. Preserve the chosen instant
+    // across that rebuild. Saved snapshots already include their original time.
+    const selected = view?.weather.hours[view.forecastIndex-1]?.[0];
     if (view) view.onHide();
     closed=false;sample();
     [view,buttons]=new FieldlightApp().getInitialView();
@@ -173,8 +176,11 @@
       buttons.onMenu();
     }
     if (page===1) buttons.onNextPage();
-    if (page===2) buttons.onPreviousPage();
-    if (page===1 && keepTiming && Number.isInteger(detail)) {
+    if (page===2) {
+      buttons.onPreviousPage();
+      if (!restoring) detail=view.weather.indexForTime(selected);
+    }
+    if (page===1 && restoring && Number.isInteger(detail)) {
       for(let i=0;i<4 && view.windowIndex!==detail;i++) buttons.onSelect();
     }
     if(page===2 && Number.isInteger(detail) && detail>0 && detail<=view.weather.hours.length) {
@@ -233,7 +239,7 @@
       paint();save();
     });
   }
-  time.addEventListener('input',()=>openPage(view.page,view.forecastIndex,view.guide.scene));
+  time.addEventListener('input',()=>openPage(view.page,0,view.guide.scene));
   aim.addEventListener('input',paint);
   time.addEventListener('change',save);aim.addEventListener('change',save);
   restore(window.openai?.widgetState);

@@ -10,6 +10,7 @@ function weatherMissingDataTest(logger) {
     Test.assert(weather.isStale);
     Test.assert(!weather.isRemote);
     Test.assertEqual(weather.hours.size(), 0);
+    Test.assertEqual(weather.indexForTime(13600), 0);
     return true;
 }
 
@@ -56,6 +57,16 @@ function weatherMissingTimeAndFutureHoursTest(logger) {
     Test.assertEqual(weather.hours[1][0], 11800);
     Test.assertEqual(weather.hours[1][1], "--");
     Test.assertEqual(weather.hours[2][0], 13600);
+    Test.assertEqual(weather.indexForTime(11800), 2);
+    Test.assertEqual(weather.indexForTime(10900), 1);
+    Test.assertEqual(weather.indexForTime(13600), 3);
+    Test.assertEqual(weather.indexForTime(14500), 0);
+    Test.assertEqual(weather.indexForTime(null), 0);
+    weather.applyData(11000, null,
+        [[13600, 60, 80, 2.0, 0], [11800, null, 25, null, null]],
+        null, true);
+    Test.assertEqual(weather.indexForTime(11800), 1);
+    Test.assertEqual(weather.indexForTime(10900), 0);
     return true;
 }
 

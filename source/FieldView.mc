@@ -174,8 +174,10 @@ class FieldView extends WatchUi.View {
             upcoming = Solar.nextEvent(now, schedule);
         }
         if (page == 2 && !guide.active) {
+            var selectedTime = forecastIndex > 0 && forecastIndex <= weather.hours.size()
+                ? weather.hours[forecastIndex - 1][0] : null;
             weather.refresh(now, location);
-            if (forecastIndex > weather.hours.size()) { forecastIndex = 0; }
+            forecastIndex = weather.indexForTime(selectedTime);
         }
     }
 

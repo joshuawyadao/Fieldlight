@@ -9,7 +9,7 @@ Keep the photographer’s chosen forecast across refreshes and display light win
 ## Action items
 - [x] Trace weather refresh, guide return and clock formatting through the app, the preview and the tests.
 - [ ] Reproduce the two failures with focused tests, including list changes and spring and autumn clock changes.
-- [ ] Preserve the selected forecast by timestamp through refresh and guide return. Return to current conditions when it disappears. Keep the preview consistent.
+- [x] Preserve the selected forecast by timestamp through refresh and guide return. Return to current conditions when it disappears. Keep the preview consistent.
 - [ ] Apply Garmin’s location-aware calendar to each event with a watch-local fallback and preserve absolute countdowns.
 - [ ] Update README.md and docs/First-Test.md with the selection rules, time-zone behavior and field checks.
 - [ ] Run the targeted regressions, make check preview and make ready. Retest both native suites, forecast rollover, clock changes and bezel navigation on the 47 mm and 51 mm simulators.
