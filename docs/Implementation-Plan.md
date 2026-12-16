@@ -1,19 +1,19 @@
 # Plan
 
-Make the current Fieldlight screen readable in a shooting grip by letting DOWN unlock continuous wrist rotation and lock the chosen angle.
+Make unlocked Camera Mode follow wrist movements more smoothly with 100 ms accelerometer polling and light angular smoothing.
 
 ## Scope
-- In: Hold START to enter, BACK to leave, gravity-based rotation on both Solar sizes, local angle storage and preview.
-- Out: Camera pairing, changing system orientation, hardware installation and merging.
+- In: Update PR #2 on feature/camera-rotation, preserve full-circle rotation, DOWN locking, persistence and the current Solar layouts.
+- Out: New controls, camera pairing, hardware installation, guaranteed device frame rates and merging.
 
 ## Action items
-- [x] Trace button dispatch, compass ownership, rendering and host tests.
-- [x] Preserve short START actions and the underlying page or guide while in Camera Mode.
-- [x] Filter accelerometer readings, handle flat poses and wraparound, and stop tracking on lock, hide or exit.
-- [x] Rotate the display around its center and indicate lock state on both sizes.
-- [x] Extend the preview and offline tests for the controls, sensor lifecycle, persistence and rendering.
-- [x] Update README.md, SECURITY.md and docs/First-Test.md with usage and physical wrist checks.
-- [x] Run make check preview and make ready, review the diff and push the feature branch for review.
+- [x] Trace CameraMode, FieldView lifecycle, the Garmin AccelMag sample, preview and mock timers.
+- [ ] Poll current acceleration every 100 ms only while unlocked and retain support for devices requiring sensor activation.
+- [ ] Smooth across the shortest arc, hold steady near flat or missing readings and save the last drawn angle on DOWN.
+- [ ] Exercise cadence, jitter, wraparound, interrupted tracking and persistence in host and native tests.
+- [ ] Drive the preview through the same timer and angle logic, then check motion and locking on both round sizes.
+- [ ] Update README.md and docs/First-Test.md for the new behavior and physical checks.
+- [ ] Run focused tests, make check preview and make ready, push to PR #2 and verify review and CI.
 
 ## Open questions
 - None
