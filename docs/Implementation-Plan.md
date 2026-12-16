@@ -12,8 +12,8 @@ Make the current Fieldlight screen readable in a shooting grip by letting DOWN u
 - [x] Filter accelerometer readings, handle flat poses and wraparound, and stop tracking on lock, hide or exit.
 - [x] Rotate the display around its center and indicate lock state on both sizes.
 - [x] Extend the preview and offline tests for the controls, sensor lifecycle, persistence and rendering.
-- [ ] Update README.md and docs/First-Test.md with usage and physical wrist checks.
-- [ ] Run make check preview and make ready, review the diff and push the feature branch for review.
+- [x] Update README.md, SECURITY.md and docs/First-Test.md with usage and physical wrist checks.
+- [x] Run make check preview and make ready, review the diff and push the feature branch for review.
 
 ## Open questions
 - None

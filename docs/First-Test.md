@@ -15,6 +15,15 @@ The question for this test is whether you can spot the answer in one glance and 
 
 If the display or buttons fail in the simulator, record the model, screen, input and result. For a watch trial, follow the [sideload steps](../README.md#build-and-install) using only the matching release above.
 
+## Camera Mode
+
+Repeat on both Solar sizes. Use the physical watch for the gravity and grip checks.
+
+1. Choose a guide card. Hold START for one second and release. Check for **Locked** and confirm the card did not advance.
+2. Tap DOWN once. With the screen facing you, tip the top edge left and right, then invert the watch. Pause at each pose for a second or two. Text should stay level, including at a diagonal. Check that the footer fits and that laying the watch flat keeps the last angle.
+3. Support the lens naturally, wait for readable text and tap DOWN. Move to portrait and confirm the locked angle stays fixed relative to the bezel. Close and reopen Fieldlight and enter Camera Mode again to check persistence.
+4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Repeat on Light, Timing and Weather. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
+
 ## UP button check
 
 Test the middle-left button on the watch. The previous 47 mm build sometimes stayed on Light during a hold or left the guide open after a second hold on Weather. The revised handler passed the bezel checks on both Solar simulators. Repeat them on hardware before merging.
