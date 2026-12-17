@@ -19,10 +19,10 @@ If the display or buttons fail in the simulator, record the model, screen, input
 
 Repeat on both Solar sizes. Use the physical watch for the gravity and grip checks.
 
-1. Choose a guide card. Hold START for one second and release. Check for **Locked** and confirm the card did not advance.
+1. Leave the Voice Command shortcut enabled. Choose a guide card and tap START once. Wait for **LIGHT CHECK**. Double-press START with less than 350 ms between taps. Confirm **Locked** appears on the same tip and Voice Command stays closed.
 2. Tap DOWN once. With the screen facing you, tip the top edge left and right, then invert the watch. Look for several small updates during a one-second turn. The target is 10 Hz. Note any long pauses or jitter when still. Cross upside down slowly in both directions and check for a short correction without a full spin. Check that the footer fits and that laying the watch flat keeps the last angle.
 3. Press DOWN partway through a turn. Check that the visible angle freezes without a final jump. Unlock again, support the lens naturally and tap DOWN once the text is readable. Move to portrait and confirm the locked angle stays fixed relative to the bezel. Close and reopen Fieldlight and enter Camera Mode again to check persistence.
-4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Repeat on Light, Timing and Weather. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
+4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Double-press START on Light, Timing and Weather. Check that entry leaves GPS, the selected light window and the forecast hour unchanged. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
 
 ## UP button check
 
@@ -41,13 +41,13 @@ If a hold fails, note the page, the watch software version, what appeared while 
 
 ## Clock and forecast checks
 
-- **Forecast refresh.** Just before the hour, use START twice from current conditions to select the second forecast. Note the date and hour. Open the guide, close it after the hour changes and verify the selected time remains. The weather values can update. Repeat with Weather left open. If Garmin withdraws the selected hour or it expires, expect current conditions.
+- **Forecast refresh.** Just before the hour, tap START from current conditions, wait for the first forecast, then tap START again to select the second. Note the date and hour. Open the guide, close it after the hour changes and verify the selected time remains. The weather values can update. Repeat with Weather left open. If Garmin withdraws the selected hour or it expires, expect current conditions.
 - **Clock changes.** With a recent GPS fix, check the next sunrise on Light against the same date on Timing. Compare with a local sunrise reference for the shoot location. A countdown measures elapsed time even if the local clock jumps or repeats an hour.
 - **Simulator.** The native tests in `tests/LocalTimeTests.mc` check March and November transitions and a local midnight using fixed San Francisco examples. Run both Solar test targets. No change to the Mac or watch clock is needed.
 
 ## First five minutes
 
-- [ ] **Guide.** From Weather, press BACK for Light. Hold UP to open the guide. On a fresh launch the first card is Backlit portrait. Press DOWN once from that card for Walking portrait. Read the shutter speed, then use START twice for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
+- [ ] **Guide.** From Weather, press BACK for Light. Hold UP to open the guide. On a fresh launch the first card is Backlit portrait. Press DOWN once from that card for Walking portrait. Read the shutter speed, tap START, wait for the light check and tap START again for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
 - [ ] **Get back quickly.** Press BACK twice to return to Light. Hold UP again. Walking portrait should reappear at settings. Hold UP to close it.
 - [ ] **Direction.** Outdoors, use START for GPS. Hold the watch level with 12 o’clock toward the subject. Rock your wrist slightly near a label change. The dot should move while the words stay steady. Turn a quarter turn and expect the label to update. Without heading data, expect a numeric bearing only.
 - [ ] **Timing.** Press DOWN. Check that the date and next light window make sense in local time. START cycles dawn and dusk. Verify text fit around the dial.
