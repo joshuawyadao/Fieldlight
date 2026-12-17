@@ -861,7 +861,7 @@ for (const size of [260,280]) {
       view.onUpdate(dc);
       assert.ok(Math.abs(Math.cos(rendered-rad)-1)<1e-6);
     }
-    assert.equal(face.rows.at(-1),'DOWN Lock');
+    assert.equal(face.rows.at(-1),'Unlocked');
     sample([18,-18],[-999,-999]);
     assert.equal(Math.abs(view.camera.angle),Math.PI);
     sample([600],[800]);
@@ -958,3 +958,164 @@ for (const size of [260, 280]) {
     assert.equal(view.camera.unlocked, false);
   });
 }
+
+function unlockCamera(size = 260) {
+  const app = boot();
+  const {mock, FieldlightApp, run} = app;
+  mock.cameraRadians = 0.5;
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const dc = display(size), face = display(size);
+  mock.createBuffer = () => ({getDc: () => face});
+  const frames = [];
+  dc.drawBitmap2 = (x, y, frame, {transform}) => frames.push(transform.angle);
+  const draw = () => { view.onUpdate(dc); return face.rows.at(-1); };
+  const batch = (x, y) => run('(' + JSON.stringify({accelerometerData: {x, y}}) + ')');
+  view.onShow();
+  keys.onMenu();
+  view.enterCamera();
+  draw();
+  keys.onNextPage();
+  draw();
+  return {...app, view, keys, draw, batch, frames};
+}
+
+test('stalled direct readings yield to wrist batches and cannot reverse the turn', () => {
+  for (const reading of [[0,1000,0], [0,0,0], [10,20,990], null]) {
+    const {mock, view, keys, batch, draw, frames} = unlockCamera();
+    mock.accel = reading;
+    for (let i = 0; i < 10; i++) { mock.millis += 100; mock.poll(); }
+    mock.rotation(batch([1000,1000],[0,0]));
+    draw();
+    assert.equal(frames.at(-1), Math.PI / 2);
+    for (let i = 0; i < 5; i++) { mock.millis += 100; mock.poll(); }
+    assert.equal(view.camera.angle, Math.PI / 2);
+    mock.accel = [0,-1000,0];
+    mock.millis += 100;
+    mock.poll();
+    const fresh = view.camera.angle;
+    assert.ok(fresh > Math.PI / 2 && fresh < Math.PI);
+    mock.rotation(batch([-1000],[0]));
+    assert.equal(view.camera.angle, fresh, 'an old batch cannot override fresh input');
+    keys.onBack();
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+  }
+});
+
+test('unusable readings and malformed batches do not rotate or suppress the next valid batch', () => {
+  const {mock, view, batch, draw, frames} = unlockCamera();
+  for (const a of [null, [], [0], [null, 1], [0, 0, 0]]) {
+    mock.accel = a;
+    mock.poll();
+  }
+  for (const data of [null, {accelerometerData:null}, batch([],[]), batch(null,[]),
+      batch([200],null), batch([500,500],[0]), batch([null],[400]), batch([10],[20])]) {
+    mock.rotation(data);
+    assert.equal(view.camera.angle, 0.5);
+  }
+  mock.rotation(batch([0],[1000]));
+  draw();
+  assert.equal(frames.at(-1), 0);
+  view.onHide();
+});
+
+for (const size of [260, 280]) {
+  test(size + 'px bounds unlock to 15 seconds even during movement and restores the saved angle', () => {
+    const {mock, view, keys, batch, draw, frames} = unlockCamera(size);
+    const latePoll = mock.poll, lateBatch = mock.rotation;
+    assert.equal(draw(), 'Unlocked');
+    mock.accel = [1000,0,0];
+    mock.millis = 14999;
+    mock.poll();
+    draw();
+    assert.notEqual(frames.at(-1), 0.5);
+    mock.millis += 1;
+    mock.poll();
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(mock.cameraRadians, 0.5);
+    assert.equal(view.camera.active, true);
+    assert.equal(view.camera.unlocked, false);
+    assert.equal(draw(), 'Timed out');
+    assert.equal(frames.at(-1), 0.5);
+    keys.onNextPage();
+    assert.equal(draw(), 'Unlocked');
+    lateBatch(batch([-1000],[0]));
+    latePoll();
+    assert.equal(view.camera.angle, 0.5, 'callbacks belong only to their original unlock');
+    mock.millis += 100;
+    mock.poll();
+    draw();
+    keys.onNextPage();
+    const saved = mock.cameraRadians;
+    assert.notEqual(saved, 0.5);
+    mock.millis += 30000;
+    mock.tick();
+    assert.equal(draw(), 'Locked');
+    assert.equal(mock.cameraRadians, saved);
+    keys.onBack();
+    assert.ok(view.guide.active);
+    assert.equal(view.camera.active, false);
+    view.onHide();
+  });
+}
+
+test('a late batch, the regular view timer or DOWN can enforce expiry without a poll', () => {
+  for (const event of ['batch', 'tick', 'down']) {
+    const {mock, keys, batch, draw, frames, view} = unlockCamera();
+    mock.rotation(batch([1000],[0]));
+    draw();
+    mock.millis += 16000;
+    if (event === 'batch') mock.rotation(batch([0],[1000]));
+    if (event === 'tick') mock.tick();
+    if (event === 'down') keys.onNextPage();
+    assert.equal(draw(), 'Timed out', event);
+    assert.equal(frames.at(-1), 0.5);
+    assert.equal(mock.cameraRadians, 0.5);
+    assert.equal(mock.rotation, null);
+    assert.equal(mock.poll, null);
+    view.onHide();
+  }
+});
+
+test('sensor startup errors leave no running timer or owned listener and allow retry', () => {
+  for (const failure of ['register', 'timer']) {
+    const {mock, run, keys, draw, view} = unlockCamera();
+    keys.onNextPage();
+    const sensor = run('Sensor');
+    const register = sensor.registerSensorDataListener;
+    const fail = () => { throw new Error('simulated startup failure'); };
+    const other = () => {};
+    if (failure === 'register') {
+      mock.rotation = other;
+      sensor.registerSensorDataListener = fail;
+    } else mock.schedulePoll = fail;
+    keys.onNextPage();
+    assert.equal(draw(), 'No sensor');
+    assert.equal(view.camera.unlocked, false);
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, failure === 'register' ? other : null);
+    sensor.registerSensorDataListener = register;
+    mock.schedulePoll = null;
+    keys.onNextPage();
+    assert.equal(draw(), 'Unlocked');
+    view.onHide();
+  }
+});
+
+test('a failed direct read falls back to batches without retrying every frame', () => {
+  const {mock, run, batch, draw, frames, view} = unlockCamera();
+  let calls = 0;
+  run('Sensor').getInfo = () => { calls++; throw new Error('no direct reading'); };
+  mock.poll();
+  mock.poll();
+  assert.equal(calls, 1);
+  mock.rotation(batch([1000],[0]));
+  draw();
+  assert.equal(frames.at(-1), Math.PI / 2);
+  mock.millis += 15000;
+  mock.poll();
+  assert.equal(draw(), 'Timed out');
+  assert.equal(mock.rotation, null);
+  view.onHide();
+});

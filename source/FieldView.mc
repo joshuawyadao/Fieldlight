@@ -145,6 +145,8 @@ class FieldView extends WatchUi.View {
     }
 
     function tick() as Void {
+        // Enforce the unlock limit even if the motion timer stops firing.
+        camera.expire();
         now = Time.now().value();
         if (seeking != null && now - seeking >= 60) {
             cancelFix();

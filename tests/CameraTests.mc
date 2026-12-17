@@ -31,3 +31,19 @@ function cameraShortestArcTest(logger) {
     Test.assert(Math.abs(camera.smooth(0.0, 0, -1000)) > Math.PI / 2);
     return true;
 }
+
+(:test)
+function cameraSampleAgeTest(logger) {
+    var session = new WristSession(new CameraMode());
+    Test.assert(!session.acceptDirect(10, 20, 0));
+    Test.assert(session.allowBatch(0));
+    Test.assert(session.acceptDirect(0, 1000, 100));
+    Test.assert(session.acceptDirect(0, 1000, 900));
+    Test.assert(!session.allowBatch(999));
+    Test.assert(session.allowBatch(1000));
+    Test.assert(session.acceptDirect(1000, 0, 1100));
+    Test.assert(!session.allowBatch(1100));
+    Test.assert(!session.expired(session.started + 14999));
+    Test.assert(session.expired(session.started + 15000));
+    return true;
+}

@@ -166,8 +166,12 @@
       const radians=Number(wrist.value)*Math.PI/180;
       mock.accel=[1000*Math.sin(radians),1000*Math.cos(radians),0];
       const before=owner.camera.angle;
+      const beforeStatus=owner.camera.status();
       callback();
-      if(active && view===owner && owner.camera?.active && owner.camera.angle!==before) paint();
+      // A timeout can stop this interval inside callback without changing the
+      // angle. Draw its status before the interval goes away.
+      if(view===owner && !closed && owner.camera?.active &&
+          (owner.camera.angle!==before || owner.camera.status()!==beforeStatus)) paint();
     },delayMs);
     return ()=>{active=false;clearInterval(interval);};
   };
@@ -209,7 +213,8 @@
     } else {
       if (mock.sensor) mock.sensor({heading:degrees*Solar.RAD});
       view.onUpdate(dc);
-      summary.textContent=view.camera?.active ? (view.camera.unlocked?'Camera · Rotation unlocked · DOWN to lock':'Camera · Rotation locked · DOWN to unlock') : guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
+      summary.textContent=view.camera?.active ? 'Camera · '+view.camera.status()+
+        (view.camera.unlocked?' · DOWN to lock':' · DOWN to unlock') : guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
         'Timing  ·  START cycles dawn and dusk',
         'Weather  ·  START shows the next hour'][view.page];
     }

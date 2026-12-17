@@ -3,12 +3,12 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Sensor;
+import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
 class CameraMode {
     const KEY = "cameraRadians";
-    const POLL_MS = 100;
     const FOLLOW = 0.65;
     const MIN_TILT_MG = 200;
     const DEGREE = Math.PI / 180.0;
@@ -17,8 +17,8 @@ class CameraMode {
     var angle = 0.0;
     var drawnAngle = 0.0;
     var saved = 0.0;
-    var pollTimer = new Timer.Timer();
-    var polledThisBatch = false;
+    var session;
+    var notice;
     var buffer;
     var bufferSize = 0;
 
@@ -27,15 +27,22 @@ class CameraMode {
         if (last != null) { saved = last; }
         angle = saved;
         drawnAngle = saved;
+        notice = null;
         active = true;
     }
 
+    function status() {
+        if (notice != null) { return notice; }
+        return unlocked ? "Unlocked" : "Locked";
+    }
+
     function stop() {
-        if (unlocked) {
-            unlocked = false;
-            pollTimer.stop();
-            Sensor.unregisterSensorDataListener();
+        unlocked = false;
+        if (session != null) {
+            session.stop();
+            session = null;
         }
+        notice = null;
         angle = saved;
         drawnAngle = saved;
         buffer = null;
@@ -46,32 +53,39 @@ class CameraMode {
         active = false;
     }
 
+    // Check elapsed time, not tick count. Missed timer callbacks cannot
+    // extend the window or let a late DOWN save an unconfirmed angle.
+    function expire() {
+        if (!unlocked || !session.expired(System.getTimer())) { return false; }
+        stop();
+        notice = "Timed out";
+        WatchUi.requestUpdate();
+        return true;
+    }
+
     function toggle() {
+        if (!active || expire()) { return; }
         if (unlocked) {
             // A sensor tick may have requested a frame that isn't visible yet.
             saved = drawnAngle;
             stop();
             Storage.setValue(KEY, saved);
         } else {
-            // Some watches need a listener to activate Sensor.Info.accel.
-            polledThisBatch = false;
-            Sensor.registerSensorDataListener(method(:fallback), {
-                :period => 1,
-                :accelerometer => { :enabled => true, :sampleRate => 25 }
-            });
-            unlocked = true;
-            pollTimer.start(method(:poll), POLL_MS, true);
+            notice = null;
+            session = new WristSession(self);
+            try {
+                session.start();
+                unlocked = true;
+            } catch (error) {
+                stop();
+                notice = "No sensor";
+            }
         }
         WatchUi.requestUpdate();
     }
 
-    function poll() as Void {
-        if (!unlocked) { return; }
-        var a = Sensor.getInfo().accel;
-        if (a == null || a.size() < 2) { return; }
-        polledThisBatch = true;
-        var next = smooth(angle, a[0], a[1]);
-        if (angle != next) {
+    function moveTo(next) {
+        if (unlocked && angle != next) {
             angle = next;
             WatchUi.requestUpdate();
         }
@@ -95,34 +109,6 @@ class CameraMode {
         return wrap(current + FOLLOW * delta);
     }
 
-    // Retain the old averaged batch only when no direct reading was available
-    // this second. A delayed batch must never pull live rotation backwards.
-    function fallback(data as Sensor.SensorData) as Void {
-        if (!unlocked) { return; }
-        if (polledThisBatch) {
-            polledThisBatch = false;
-            return;
-        }
-        var a = data.accelerometerData;
-        if (a == null) { return; }
-        // Average the latest quarter second in Cartesian space so crossing
-        // +/-180 degrees never averages two upside-down poses to upright.
-        var x = 0.0;
-        var y = 0.0;
-        var n = a.x.size();
-        var count = n > 6 ? 6 : n;
-        if (count == 0) { return; }
-        for (var i = n - count; i < n; i += 1) {
-            x += a.x[i];
-            y += a.y[i];
-        }
-        // Below 0.2 g in the display plane, retain the last readable pose.
-        if (x*x + y*y < MIN_TILT_MG * MIN_TILT_MG * count * count) { return; }
-        // Positive X points to 3 o'clock, positive Y to 12 o'clock.
-        angle = Math.atan2(x, y);
-        WatchUi.requestUpdate();
-    }
-
     function draw(dc as Graphics.Dc, view as FieldView) {
         var size = dc.getWidth();
         if (buffer == null || bufferSize != size) {
@@ -132,8 +118,8 @@ class CameraMode {
         var frame = buffer.get();
         var face = frame.getDc();
         FieldScreen.draw(face, view);
-        FieldScreen.line(face, 234, unlocked ? "DOWN Lock" : "Locked", 0,
-            unlocked ? FieldScreen.GOLD : FieldScreen.SKY);
+        FieldScreen.line(face, 234, status(), 0,
+            unlocked || notice != null ? FieldScreen.GOLD : FieldScreen.SKY);
         var mid = size * 0.5;
         var transform = new Graphics.AffineTransform();
         transform.translate(mid, mid);
@@ -143,5 +129,109 @@ class CameraMode {
         dc.clear();
         dc.drawBitmap2(0, 0, frame, { :transform => transform });
         drawnAngle = angle;
+    }
+}
+
+// Each unlock owns its callbacks. Detach the camera before stopping so a
+// queued reading from an earlier unlock cannot affect a new one.
+class WristSession {
+    const POLL_MS = 100;
+    const FRESH_MS = 900;
+    const LIMIT_MS = 15000;
+    var camera;
+    var started;
+    var timer = new Timer.Timer();
+    var listening = false;
+    var direct = true;
+    var lastX;
+    var lastY;
+    var changedAt;
+    var followingBatch = false;
+
+    function initialize(owner) {
+        camera = owner;
+        started = System.getTimer();
+    }
+
+    function expired(now) {
+        return now - started >= LIMIT_MS;
+    }
+
+    function start() {
+        Sensor.registerSensorDataListener(method(:fallback), {
+            :period => 1,
+            :accelerometer => { :enabled => true, :sampleRate => 25 }
+        });
+        listening = true;
+        timer.start(method(:poll), POLL_MS, true);
+    }
+
+    function stop() {
+        camera = null;
+        timer.stop();
+        if (listening) {
+            listening = false;
+            Sensor.unregisterSensorDataListener();
+        }
+    }
+
+    function poll() as Void {
+        if (camera == null || camera.expire() || !direct) { return; }
+        var a;
+        try {
+            a = Sensor.getInfo().accel;
+        } catch (error) {
+            // The listener can still supply batches. Avoid repeatedly
+            // calling a failing API for the rest of this unlock.
+            direct = false;
+            return;
+        }
+        if (a == null || a.size() < 2) { return; }
+        if (acceptDirect(a[0], a[1], System.getTimer())) {
+            camera.moveTo(camera.smooth(camera.angle, a[0], a[1]));
+        }
+    }
+
+    // Keep smoothing a steady target, but don't steer back to a stale
+    // value after the listener has supplied a newer pose.
+    function acceptDirect(x, y, now) {
+        if (x == null || y == null || x*x + y*y < camera.MIN_TILT_MG * camera.MIN_TILT_MG) {
+            return false;
+        }
+        if (x != lastX || y != lastY) {
+            lastX = x;
+            lastY = y;
+            changedAt = now;
+            followingBatch = false;
+        }
+        return !followingBatch;
+    }
+
+    // Allow a one-second batch after nine unchanged 100 ms intervals.
+    // Until then a delayed batch could pull a live turn backwards.
+    function allowBatch(now) {
+        return !direct || changedAt == null || now - changedAt >= FRESH_MS;
+    }
+
+    function fallback(data as Sensor.SensorData) as Void {
+        if (camera == null || camera.expire() || data == null) { return; }
+        if (!allowBatch(System.getTimer())) { return; }
+        var a = data.accelerometerData;
+        if (a == null || a.x == null || a.y == null) { return; }
+        var n = a.x.size();
+        if (n == 0 || n != a.y.size()) { return; }
+        // Average the last quarter second in Cartesian space across +/-180°.
+        var count = n > 6 ? 6 : n;
+        var x = 0.0;
+        var y = 0.0;
+        for (var i = n - count; i < n; i += 1) {
+            if (a.x[i] == null || a.y[i] == null) { return; }
+            x += a.x[i];
+            y += a.y[i];
+        }
+        var threshold = camera.MIN_TILT_MG * count;
+        if (x*x + y*y < threshold * threshold) { return; }
+        followingBatch = true;
+        camera.moveTo(Math.atan2(x, y));
     }
 }

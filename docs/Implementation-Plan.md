@@ -8,11 +8,11 @@ Restore Camera Mode rotation when direct acceleration readings stall and bound e
 
 ## Action items
 - [x] Trace the watch input, sensor, drawing and cleanup paths and reproduce stale readings in the host adapter.
-- [ ] Add failing offline cases for stale and invalid data, delayed batches, expiry, callback cleanup, retries and preserving the last confirmed angle.
-- [ ] Keep 100 ms smoothing for fresh samples and let usable batches take over when direct data stalls without allowing stale values to reverse a turn.
-- [ ] Enforce 15 seconds per unlock with elapsed time, release resources on failures and timeout, and keep DOWN and BACK available.
-- [ ] Show unambiguous tracking and timeout status, and keep the preview synchronized even at a stationary angle.
-- [ ] Cover native math and timing, run focused checks, make check preview, make ready and both Solar simulator profiles.
+- [x] Add failing offline cases for stale and invalid data, delayed batches, expiry, callback cleanup, retries and preserving the last confirmed angle.
+- [x] Keep 100 ms smoothing for fresh samples and let usable batches take over when direct data stalls without allowing stale values to reverse a turn.
+- [x] Enforce 15 seconds per unlock with elapsed time, release resources on failures and timeout, and keep DOWN and BACK available.
+- [x] Show unambiguous tracking and timeout status, and keep the preview synchronized even at a stationary angle.
+- [x] Cover native math and timing, run focused checks, make check preview, make ready and both Solar simulator profiles.
 - [ ] Update README.md and docs/First-Test.md with the limits, controls, recovery and physical verification gap.
 - [ ] Prepare the branch for PR #2 and verify the pushed revision with CI and review.
 
