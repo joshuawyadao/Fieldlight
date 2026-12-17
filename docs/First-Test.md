@@ -17,12 +17,15 @@ If the display or buttons fail in the simulator, record the model, screen, input
 
 ## Camera Mode
 
-Repeat on both Solar sizes. Use the physical watch for the gravity and grip checks.
+Check both Solar simulators first. The previous 47 mm build entered Camera Mode but failed to rotate on a physical watch, and buttons appeared unresponsive. The cause of the apparent freeze is unconfirmed. The timeout requires the app to keep processing events. It cannot restart a stalled watch.
+
+If controls stop responding, stop testing. Try BACK once. If the watch stays unresponsive, follow [Garmin’s restart guidance](https://support.garmin.com/en-US/?faq=LePCURziXd4A5qZLwqKEwA). Keep Fieldlight closed after recovery. Record the model, firmware, last visible label and elapsed time without trying to repeat the freeze.
 
 1. Leave the Voice Command shortcut enabled. Choose a guide card and tap START once. Wait for **LIGHT CHECK**. Double-press START with less than 350 ms between taps. Confirm **Locked** appears on the same tip and Voice Command stays closed.
-2. Tap DOWN once. With the screen facing you, tip the top edge left and right, then invert the watch. Look for several small updates during a one-second turn. The target is 10 Hz. Note any long pauses or jitter when still. Cross upside down slowly in both directions and check for a short correction without a full spin. Check that the footer fits and that laying the watch flat keeps the last angle.
-3. Press DOWN partway through a turn. Check that the visible angle freezes without a final jump. Unlock again, support the lens naturally and tap DOWN once the text is readable. Move to portrait and confirm the locked angle stays fixed relative to the bezel. Close and reopen Fieldlight and enter Camera Mode again to check persistence.
+2. Tap **DOWN** (bottom left) once. Check for amber **Unlocked**. Leave it alone for 15 seconds. Expect **Timed out** and the previously saved angle on the same card. DOWN starts a fresh attempt. BACK exits to the six dots. If startup fails, expect **No sensor** and a working BACK button.
+3. In the browser preview, unlock, move the wrist slider and tap DOWN mid-turn. **Locked** should preserve the visible frame. Unlock, change the angle again and allow the timeout to restore that lock. Repeat without moving the slider. Confirm a manual lock lasts past 15 seconds.
 4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Double-press START on Light, Timing and Weather. Check that entry leaves GPS, the selected light window and the forecast hour unchanged. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
+5. For a future hardware check, face the screen toward you and slowly turn it sideways. Look for small updates during the turn. The target is 10 Hz with fresh readings. One-second updates are possible when using batched data. Check for a smooth crossing at 180°, steady text near horizontal and a readable footer. Confirm an angle with DOWN before 15 seconds, change grip and reopen Fieldlight to check persistence.
 
 ## UP button check
 

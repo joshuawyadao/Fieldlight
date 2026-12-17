@@ -31,7 +31,7 @@ Try **16:35** and aim at **165°** for side light from the right. Change the hea
 
 Tap **Guide · Hold UP** in the preview, or hold UP. Press DOWN for Walking portrait. START shows the light check, then the quick fix for motion blur. These are the same cards the watch uses.
 
-Double-press **START** on any page or guide card, or use the **Camera · Double-press START** shortcut. Press **DOWN** and move the wrist slider from 179° to 181°. The screen should turn just two degrees once it has settled. Move the slider again and press **DOWN** during the turn to freeze the angle on display.
+Double-press **START** on any page or guide card, or use the **Camera · Double-press START** shortcut. Press **DOWN** and move the wrist slider from 179° to 181°. The screen should turn just two degrees once it has settled. Move the slider again and press **DOWN** during the turn to freeze the angle on display. Unlock once more, move the slider and wait 15 seconds to see the saved angle return.
 
 ## On a shoot
 
@@ -53,13 +53,15 @@ On any page or shooting guide card, **double-press START**. Use two quick taps w
 
 Outside Camera Mode, a single START waits 350 ms for a possible second tap. To step through tips or forecast hours, wait for the display to change before pressing again.
 
-1. Tap **DOWN** to unlock. The amber **DOWN Lock** prompt appears.
+1. Tap **DOWN** (bottom left). Amber **Unlocked** means the watch is following your wrist for up to 15 seconds.
 2. Hold your camera as usual and tilt the watch face toward you. The text follows your wrist through a full circle with light smoothing. Tiny movements and a nearly horizontal watch leave the angle steady.
-3. Tap **DOWN** again when the screen looks right. **Locked** confirms the angle you saw is saved, even if you pressed mid-turn. Repeat whenever you change your grip.
+3. Tap **DOWN** again within 15 seconds when the screen looks right. **Locked** confirms the angle you saw is saved, even if you pressed mid-turn. Repeat whenever you change your grip.
+
+If you see **Timed out**, tracking stopped and the last confirmed angle returned. Movement does not extend the 15 seconds. **No sensor** means tracking could not start. In either case, press **DOWN** to retry or **BACK** to leave. The timeout only applies while unlocked.
 
 **BACK** leaves Camera Mode on the same page or card. Leaving Camera Mode or hiding the app while unlocked discards the unconfirmed angle. In Camera Mode, a single **START** works immediately. UP and switching between guide situations are paused. On Light, the compass and directional dot pause because the watch may be tilted. Use the numeric bearing or exit Camera Mode to aim.
 
-While unlocked, Fieldlight checks the accelerometer every 100 ms (10 Hz target). The watch may deliver fresh readings more slowly. If direct readings are unavailable, Fieldlight uses averaged one-second batches. Locking or leaving stops tracking. Only the confirmed angle is saved locally. The watch has no connection to the camera.
+While unlocked, Fieldlight checks the accelerometer every 100 ms (10 Hz target). The watch may deliver fresh readings more slowly. If direct readings are unavailable or unchanged for 900 ms, Fieldlight can use the most recent samples from a one-second batch. New direct readings resume smooth tracking. Locking, timing out, leaving or hiding the app stops tracking. Only the confirmed angle is saved locally. The watch has no connection to the camera.
 
 ### Shooting guide and quick fixes
 
@@ -93,7 +95,7 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ## Checks
 
-- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, double-press entry, Camera Mode polling, smoothing and lock behavior, and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
+- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, double-press entry, Camera Mode polling, stale readings, smoothing, timeout and lock behavior, and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
 - `make ready` runs check, preview and smoke, then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. No profile produces an offline-only report. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
 - With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.
