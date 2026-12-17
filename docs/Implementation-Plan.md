@@ -1,20 +1,19 @@
 # Plan
 
-Make unlocked Camera Mode follow wrist movements more smoothly with 100 ms accelerometer polling and light angular smoothing.
+Replace the conflicting START hold with two quick START presses so Fieldlight can open Camera Mode without changing Garmin Voice Command settings.
 
 ## Scope
-- In: Update PR #2 on feature/camera-rotation, preserve full-circle rotation, DOWN locking, persistence and the current Solar layouts.
-- Out: New controls, camera pairing, hardware installation, guaranteed device frame rates and merging.
+- In: Update PR #2 on feature/camera-rotation, keep single START actions, DOWN rotation locking, BACK exit and the browser preview aligned.
+- Out: Remapping system shortcuts, changing rotation or storage, installing on hardware and merging.
 
 ## Action items
-- [x] Trace CameraMode, FieldView lifecycle, the Garmin AccelMag sample, preview and mock timers.
-- [x] Poll current acceleration every 100 ms only while unlocked and retain support for devices requiring sensor activation.
-- [x] Smooth across the shortest arc, hold steady near flat or missing readings and save the last drawn angle on DOWN.
-- [x] Exercise cadence, jitter, wraparound, interrupted tracking and persistence in host and native tests.
-- [x] Drive the preview through the same timer and angle logic, then check motion and locking on both round sizes.
-- [x] Update README.md and docs/First-Test.md for the new behavior and physical checks.
-- [x] Run focused tests, make check preview and make ready. Both Solar simulator reports show 14 passes each, but monkeydo exits 1 after reporting results.
-- [x] Prepare the existing feature branch for review and CI on PR #2.
+- [x] Trace the key and select callbacks, existing timers, button tests and preview.
+- [ ] Count two physical START taps with up to 350 ms between the first release and second press.
+- [ ] Defer a lone tap outside Camera Mode, guard duplicate events and clear pending input on navigation or hide.
+- [ ] Test GPS, Timing, Weather and guide actions, holds, delayed timers, interruptions and Camera Mode controls.
+- [ ] Update the preview, README.md and docs/First-Test.md with the revised controls.
+- [ ] Run focused checks, make check preview and make ready, and verify both round displays.
+- [ ] Push to PR #2 and check CI, reviews and mergeability.
 
 ## Open questions
 - None
