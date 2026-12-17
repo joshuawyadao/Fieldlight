@@ -1,25 +1,19 @@
 # Plan
 
-Restore Camera Mode rotation when direct acceleration readings stall and bound each unlocked session so a missed lock cannot keep the sensor running indefinitely.
+Correct the upside-down Camera Mode view reported on the 47 mm watch and ease abrupt changes as the watch receives new wrist angles.
 
 ## Scope
-- In: Update PR #2 on feature/camera-rotation with sensor validation, a 15-second unlock limit, visible status, tests, preview and watch instructions.
-- Out: Installing a build, changing Garmin settings, merging or claiming the cause of the physical watch freeze.
+- In: Watch orientation, direct and batched readings, 100 ms tracking, preview inputs, tests and retest instructions for PR #2.
+- Out: Changing controls, overwriting saved angles, extending the 15-second timeout, sideloading and merging.
 
 ## Action items
-- [x] Trace the watch input, sensor, drawing and cleanup paths and reproduce stale readings in the host adapter.
-- [x] Add failing offline cases for stale and invalid data, delayed batches, expiry, callback cleanup, retries and preserving the last confirmed angle.
-- [x] Keep 100 ms smoothing for fresh samples and let usable batches take over when direct data stalls without allowing stale values to reverse a turn.
-- [x] Enforce 15 seconds per unlock with elapsed time, release resources on failures and timeout, and keep DOWN and BACK available.
-- [x] Show unambiguous tracking and timeout status, and keep the preview synchronized even at a stationary angle.
-- [x] Cover native math and timing, run focused checks, make check preview, make ready and both Solar simulator profiles.
-- [x] Update README.md and docs/First-Test.md with the limits, controls, recovery and physical verification gap.
-- [x] Prepare the branch for PR #2 with local results and the remaining device check.
-
-## Verification
-- The stale-reading reproduction moved from 0° to the expected 90°. All 46 offline tests passed. Both previews restored the saved angle at the 15-second boundary.
-- Generic and both Solar releases built successfully. Both simulator sizes showed Unlocked, Timed out and a successful retry. Each native report showed 15 passes and zero failures, followed by the existing runner exit code 1.
-- CI and review results belong to PR #2. Physical rotation and the apparent freeze remain unverified on this build.
+- [x] Reproduce the half-turn offset and single-frame batch jump through the host adapter with simulated poses.
+- [ ] Add failing camera tests for upright and side poses, intermediate frames, seam crossings and interrupted turns on both displays.
+- [ ] Correct the sensor reference for both input paths and keep the preview slider consistent with physical poses.
+- [ ] Smooth large turns and batch updates on the existing 100 ms clock while preserving the flat guard, stale-data checks and timeout.
+- [ ] Check lock, retry, BACK, failed reads and timeout during movement with focused host and native tests.
+- [ ] Update README.md and docs/First-Test.md with the hardware result, limits and a short orientation retest.
+- [ ] Run make check preview, make ready and both Solar simulator test targets, then update the current PR branch.
 
 ## Open questions
 - None
