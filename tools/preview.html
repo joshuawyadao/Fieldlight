@@ -164,7 +164,7 @@
     const interval=setInterval(()=>{
       if(!active || closed || view!==owner || !owner.camera?.active || !owner.camera.unlocked) return;
       const radians=Number(wrist.value)*Math.PI/180;
-      mock.accel=[1000*Math.sin(radians),1000*Math.cos(radians),0];
+      mock.accel=[-1000*Math.sin(radians),-1000*Math.cos(radians),0];
       const before=owner.camera.angle;
       const beforeStatus=owner.camera.status();
       callback();

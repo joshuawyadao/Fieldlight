@@ -10,6 +10,7 @@ import Toybox.WatchUi;
 class CameraMode {
     const KEY = "cameraRadians";
     const FOLLOW = 0.65;
+    const MAX_STEP = Math.PI / 10.0; // 18 degrees per 100 ms tick
     const MIN_TILT_MG = 200;
     const DEGREE = Math.PI / 180.0;
     var active = false;
@@ -101,12 +102,17 @@ class CameraMode {
     function smooth(current, x, y) {
         // Below 0.2 g in the display plane the upright direction is unreliable.
         if (x*x + y*y < MIN_TILT_MG * MIN_TILT_MG) { return current; }
-        var target = Math.atan2(x, y);
+        // The projected gravity vector points toward the bottom of the
+        // text. Use the opposite direction for the top of the bitmap.
+        var target = Math.atan2(-x, -y);
         var delta = wrap(target - current);
         // Ignore small tremors and finish the last degree without a long tail.
         if (Math.abs(delta) < 0.3 * DEGREE) { return current; }
         if (Math.abs(delta) < DEGREE) { return target; }
-        return wrap(current + FOLLOW * delta);
+        var step = FOLLOW * delta;
+        if (step > MAX_STEP) { step = MAX_STEP; }
+        if (step < -MAX_STEP) { step = -MAX_STEP; }
+        return wrap(current + step);
     }
 
     function draw(dc as Graphics.Dc, view as FieldView) {
@@ -146,7 +152,7 @@ class WristSession {
     var lastX;
     var lastY;
     var changedAt;
-    var followingBatch = false;
+    var batch as Array? = null;
 
     function initialize(owner) {
         camera = owner;
@@ -176,19 +182,23 @@ class WristSession {
     }
 
     function poll() as Void {
-        if (camera == null || camera.expire() || !direct) { return; }
-        var a;
-        try {
-            a = Sensor.getInfo().accel;
-        } catch (error) {
-            // The listener can still supply batches. Avoid repeatedly
-            // calling a failing API for the rest of this unlock.
-            direct = false;
-            return;
+        if (camera == null || camera.expire()) { return; }
+        // Only this timer advances the display. A batch can change the
+        // destination between frames, even if direct reads have failed.
+        var sample = batch;
+        if (direct) {
+            var a = null;
+            try {
+                a = Sensor.getInfo().accel;
+            } catch (error) {
+                direct = false;
+            }
+            if (a != null && a.size() >= 2 && acceptDirect(a[0], a[1], System.getTimer())) {
+                sample = a;
+            }
         }
-        if (a == null || a.size() < 2) { return; }
-        if (acceptDirect(a[0], a[1], System.getTimer())) {
-            camera.moveTo(camera.smooth(camera.angle, a[0], a[1]));
+        if (sample != null) {
+            camera.moveTo(camera.smooth(camera.angle, sample[0], sample[1]));
         }
     }
 
@@ -202,9 +212,9 @@ class WristSession {
             lastX = x;
             lastY = y;
             changedAt = now;
-            followingBatch = false;
+            batch = null;
         }
-        return !followingBatch;
+        return batch == null;
     }
 
     // Allow a one-second batch after nine unchanged 100 ms intervals.
@@ -229,9 +239,8 @@ class WristSession {
             x += a.x[i];
             y += a.y[i];
         }
-        var threshold = camera.MIN_TILT_MG * count;
-        if (x*x + y*y < threshold * threshold) { return; }
-        followingBatch = true;
-        camera.moveTo(Math.atan2(x, y));
+        // Keep even a flat pose. The tilt guard in smooth() then stops
+        // any unfinished turn without steering back to stale direct data.
+        batch = [x / count, y / count];
     }
 }

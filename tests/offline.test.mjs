@@ -829,6 +829,13 @@ test('a pending START is canceled on navigation, hide, or a second hold', () => 
   }
 });
 
+function pollWrist(mock, ticks = 1) {
+  for (let i = 0; i < ticks; i++) {
+    mock.millis += mock.pollMs;
+    mock.poll();
+  }
+}
+
 for (const size of [260,280]) {
   test(size + 'px Camera Mode rotates about center and persists only explicit locks', () => {
     const {mock, fix, FieldlightApp, run} = boot();
@@ -857,14 +864,17 @@ for (const size of [260,280]) {
     const sample = (x,y) => send({accelerometerData:run("(" + JSON.stringify({x,y}) + ")")});
     for (const degrees of [37,90,179,225,308,359]) {
       const rad = degrees*Math.PI/180;
-      sample([1000*Math.sin(rad)],[1000*Math.cos(rad)]);
+      sample([-1000*Math.sin(rad)],[-1000*Math.cos(rad)]);
+      pollWrist(mock, 10);
       view.onUpdate(dc);
       assert.ok(Math.abs(Math.cos(rendered-rad)-1)<1e-6);
     }
     assert.equal(face.rows.at(-1),'Unlocked');
-    sample([18,-18],[-999,-999]);
+    sample([18,-18],[999,999]);
+    pollWrist(mock, 14);
     assert.equal(Math.abs(view.camera.angle),Math.PI);
-    sample([600],[800]);
+    sample([-600],[-800]);
+    pollWrist(mock, 12);
     view.onUpdate(dc);
     sample([30],[80]);
     send({accelerometerData:null});
@@ -914,7 +924,7 @@ for (const size of [260, 280]) {
     const poll = mock.poll;
     let requests = 0;
     run('WatchUi').requestUpdate = () => { requests += 1; };
-    mock.accel = [1000, 0, 0];
+    mock.accel = [-1000, 0, 0];
     poll();
     view.onUpdate(dc);
     const first = visible;
@@ -925,7 +935,7 @@ for (const size of [260, 280]) {
     assert.ok(visible > first && visible < Math.PI / 2);
     const locked = visible;
     assert.equal(requests, 2);
-    mock.rotation({accelerometerData: run('({x:[-1000],y:[0]})')});
+    mock.rotation({accelerometerData: run('({x:[1000],y:[0]})')});
     assert.equal(view.camera.angle, locked, 'late batch must not override polling');
     for (const reading of [null, [], [1], [40, 60, 997]]) {
       mock.accel = reading;
@@ -933,7 +943,7 @@ for (const size of [260, 280]) {
       assert.equal(view.camera.angle, locked);
     }
     assert.equal(requests, 2, 'flat, missing and delayed samples need no redraw');
-    mock.accel = [0, 1000, 0];
+    mock.accel = [0, -1000, 0];
     poll();
     assert.notEqual(view.camera.angle, visible, 'a frame is pending');
     keys.onNextPage();
@@ -979,22 +989,87 @@ function unlockCamera(size = 260) {
   return {...app, view, keys, draw, batch, frames};
 }
 
+for (const size of [260, 280]) {
+  for (const path of ['direct', 'batch']) {
+    test(size + 'px ' + path + ' keeps text upright through all four poses without snapping', () => {
+      const {mock, batch, draw, frames, view} = unlockCamera(size);
+      // Raw poses with the 12, 3, 6 and 9 o'clock edges uppermost.
+      for (const [x, y, degrees] of [[0,-1000,0], [-1000,0,90], [0,1000,180], [1000,0,270]]) {
+        let last = frames.at(-1);
+        if (path === 'direct') mock.accel = [x,y,0];
+        else mock.rotation(batch([x],[y]));
+        assert.equal(view.camera.angle, last, 'only the timer advances a frame');
+        const target = degrees * Math.PI / 180;
+        for (let i = 0; i < 10; i++) {
+          pollWrist(mock);
+          draw();
+          const frame = frames.at(-1);
+          const step = Math.atan2(Math.sin(frame-last), Math.cos(frame-last));
+          assert.ok(Math.abs(step) <= Math.PI / 10 + 1e-6, 'at most 18° per tick');
+          assert.ok(degrees === 0 ? step <= 0 : step >= 0, 'follow the short arc');
+          last = frame;
+        }
+        assert.ok(Math.cos(last - target) > 0.999999, 'settle at ' + degrees + '°');
+      }
+      view.onHide();
+    });
+  }
+}
+
+test('a new batch redirects the turn and DOWN locks only the visible frame', () => {
+  const {mock, keys, view, batch, draw, frames} = unlockCamera();
+  mock.rotation(batch([-1000],[0]));
+  pollWrist(mock);
+  draw();
+  const visible = frames.at(-1);
+  assert.ok(visible > 0.5 && visible < Math.PI/2);
+  mock.rotation(batch([1000],[0]));
+  pollWrist(mock);
+  assert.ok(view.camera.angle < visible);
+  keys.onNextPage();
+  assert.equal(mock.cameraRadians, visible);
+  keys.onNextPage();
+  pollWrist(mock);
+  assert.equal(view.camera.angle, visible, 'no remaining motion after re-unlock');
+  view.onHide();
+});
+
+test('a flat batch holds a partial turn until a fresh pose arrives', () => {
+  const {mock, batch, view} = unlockCamera();
+  mock.accel = [0,-1000,0];
+  pollWrist(mock, 10);
+  mock.rotation(batch([-1000],[0]));
+  pollWrist(mock, 2);
+  const partial = view.camera.angle;
+  assert.ok(partial > 0 && partial < Math.PI / 2);
+  mock.rotation(batch([5],[2]));
+  pollWrist(mock, 3);
+  assert.equal(view.camera.angle, partial, 'hold still despite cached direct data');
+  mock.accel = [1000,0,0];
+  pollWrist(mock);
+  assert.ok(view.camera.angle < partial, 'fresh direct reading takes over');
+  view.onHide();
+});
+
 test('stalled direct readings yield to wrist batches and cannot reverse the turn', () => {
-  for (const reading of [[0,1000,0], [0,0,0], [10,20,990], null]) {
+  for (const reading of [[0,-1000,0], [0,0,0], [10,20,990], null]) {
     const {mock, view, keys, batch, draw, frames} = unlockCamera();
     mock.accel = reading;
-    for (let i = 0; i < 10; i++) { mock.millis += 100; mock.poll(); }
-    mock.rotation(batch([1000,1000],[0,0]));
+    pollWrist(mock, 10);
+    mock.rotation(batch([-1000,-1000],[0,0]));
+    pollWrist(mock, 10);
     draw();
     assert.equal(frames.at(-1), Math.PI / 2);
-    for (let i = 0; i < 5; i++) { mock.millis += 100; mock.poll(); }
+    pollWrist(mock, 5);
     assert.equal(view.camera.angle, Math.PI / 2);
-    mock.accel = [0,-1000,0];
+    mock.accel = [0,1000,0];
     mock.millis += 100;
     mock.poll();
     const fresh = view.camera.angle;
     assert.ok(fresh > Math.PI / 2 && fresh < Math.PI);
-    mock.rotation(batch([-1000],[0]));
+    mock.rotation(batch([1000],[0]));
+    mock.accel = null;
+    pollWrist(mock);
     assert.equal(view.camera.angle, fresh, 'an old batch cannot override fresh input');
     keys.onBack();
     assert.equal(mock.poll, null);
@@ -1011,11 +1086,13 @@ test('unusable readings and malformed batches do not rotate or suppress the next
   for (const data of [null, {accelerometerData:null}, batch([],[]), batch(null,[]),
       batch([200],null), batch([500,500],[0]), batch([null],[400]), batch([10],[20])]) {
     mock.rotation(data);
+    pollWrist(mock);
     assert.equal(view.camera.angle, 0.5);
   }
-  mock.rotation(batch([0],[1000]));
+  mock.rotation(batch([0],[-1000]));
+  pollWrist(mock, 10);
   draw();
-  assert.equal(frames.at(-1), 0);
+  assert.ok(Math.abs(frames.at(-1)) < 1e-6);
   view.onHide();
 });
 
@@ -1064,7 +1141,9 @@ test('a late batch, the regular view timer or DOWN can enforce expiry without a 
   for (const event of ['batch', 'tick', 'down']) {
     const {mock, keys, batch, draw, frames, view} = unlockCamera();
     mock.rotation(batch([1000],[0]));
+    pollWrist(mock);
     draw();
+    assert.notEqual(frames.at(-1), 0.5);
     mock.millis += 16000;
     if (event === 'batch') mock.rotation(batch([0],[1000]));
     if (event === 'tick') mock.tick();
@@ -1110,9 +1189,11 @@ test('a failed direct read falls back to batches without retrying every frame', 
   mock.poll();
   mock.poll();
   assert.equal(calls, 1);
-  mock.rotation(batch([1000],[0]));
+  mock.rotation(batch([-1000],[0]));
+  pollWrist(mock, 10);
   draw();
   assert.equal(frames.at(-1), Math.PI / 2);
+  assert.equal(calls, 1);
   mock.millis += 15000;
   mock.poll();
   assert.equal(draw(), 'Timed out');
