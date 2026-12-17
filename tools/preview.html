@@ -16,7 +16,7 @@
   </div>
   <div class="fl-shortcuts">
     <button type="button" class="btn" data-action="menu">Guide · Hold UP</button>
-    <button type="button" class="btn" data-action="camera">Camera · Hold START</button>
+    <button type="button" class="btn" data-action="camera">Camera · Double-press START</button>
     <div class="fl-summary" aria-live="polite"></div>
   </div>
   <div class="fl-controls">
@@ -142,6 +142,22 @@
     return {getDc:()=>buffer,canvas:surface};
   };
   const dc=makeDc(canvas);
+  System.getTimer=()=>Math.floor(performance.now());
+  function finishStart() {
+    if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
+    paint();save();
+  }
+  mock.scheduleSingleStart=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const timeout=setTimeout(()=>{
+      if(!active || closed || owner!==view) return;
+      active=false;
+      callback();
+      if(owner===view && !closed) finishStart();
+    },delayMs);
+    return ()=>{active=false;clearTimeout(timeout);};
+  };
   mock.schedulePoll=(callback,delayMs)=>{
     const owner=view;
     let active=true;
@@ -180,7 +196,7 @@
     aim.parentElement.hidden = view.camera.active;
     menu.hidden = closed || view.camera?.active;
     get('[data-action=camera]').hidden = closed;
-    get('[data-action=camera]').textContent = view.camera?.active ? 'Leave Camera Mode · BACK' : 'Camera · Hold START';
+    get('[data-action=camera]').textContent = view.camera?.active ? 'Leave Camera Mode · BACK' : 'Camera · Double-press START';
     get('.fl-wrist').hidden = closed || !view.camera?.active;
     get('[for=fl-wrist]').value = wrist.value + '°';
     menu.textContent = guide.active ? 'Close guide' : 'Guide · Hold UP';
@@ -199,7 +215,7 @@
     }
     canvas.setAttribute('aria-label',spoken.join(', '));
     const startLabel=guide.active?'Start, '+guide.ACTIONS[guide.panel]:summary.textContent;
-    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':view.camera?.active?'Start, hold to leave Camera Mode':startLabel);
+    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':view.camera?.active?'Start, use BACK to leave Camera Mode':startLabel);
     for (const button of root.querySelectorAll('button')) {
       button.disabled=closed && button.dataset.action!=='start';
     }
@@ -257,7 +273,7 @@
   }
   // Emulate the watch MENU behavior. Keep a click equivalent for keyboard
   // access and for mobile browsers that reserve long presses for the OS.
-  let hold, consumed = false, startHold, startConsumed = false;
+  let hold, consumed = false;
   function cancelHold(){ clearTimeout(hold); }
   up.addEventListener('pointerdown',event=>{
     if(!event.isPrimary || event.button!==0) return;
@@ -270,26 +286,48 @@
   for(const event of ['pointerup','pointercancel','pointerleave']) up.addEventListener(event,cancelHold);
   up.addEventListener('contextmenu',event=>event.preventDefault());
   const start=get('[data-action=start]');
-  function cancelStartHold(){ clearTimeout(startHold); }
+  const startEvent={getKey:()=>WatchUi.KEY_START};
+  let startPressed=false;
+  function startDown() {
+    if(startPressed) return;
+    startPressed=true;
+    if(!closed) buttons.onKeyPressed(startEvent);
+  }
+  function startUp(cancelled=false) {
+    if(!startPressed) return;
+    startPressed=false;
+    if(closed){if(!cancelled){openPage();save();}return;}
+    if(cancelled){view.cancelStart();return;}
+    buttons.onKeyReleased(startEvent);
+    buttons.onSelect();
+    if(view.firstTapAt == null) finishStart();
+  }
   start.addEventListener('pointerdown',event=>{
     if(!event.isPrimary || event.button!==0) return;
-    cancelStartHold();startConsumed=false;
-    startHold=setTimeout(()=>{
-      if(closed) return;
-      startConsumed=true;
-      if(view.camera?.active) buttons.onBack();
-      else view.enterCamera();
-      paint();save();
-    },600);
+    startDown();
   });
-  for(const event of ['pointerup','pointercancel','pointerleave']) start.addEventListener(event,cancelStartHold);
+  start.addEventListener('pointerup',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    startUp();
+  });
+  start.addEventListener('pointercancel',()=>startUp(true));
+  start.addEventListener('pointerleave',()=>startUp(true));
+  start.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startDown();
+  });
+  start.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startUp();
+  });
   start.addEventListener('contextmenu',event=>event.preventDefault());
-  window.addEventListener('blur',()=>{cancelHold();cancelStartHold();});
+  window.addEventListener('blur',()=>{cancelHold();startUp(true);});
   for(const button of root.querySelectorAll('button[data-action]')) {
-    button.addEventListener('click',()=>{
+    button.addEventListener('click',event=>{
       const action=button.dataset.action;
       if(action==='up' && consumed) {consumed=false;return;}
-      if(action==='start' && startConsumed) {startConsumed=false;return;}
+      // Pointer releases are handled above. Keep click-only activation accessible.
+      if(action==='start' && event.detail>0) return;
       if(closed){openPage();}
       else if(action==='menu') buttons.onMenu();
       else if(action==='camera') { if(view.camera?.active) buttons.onBack(); else view.enterCamera(); }
@@ -297,8 +335,7 @@
       else if(action==='down') buttons.onNextPage();
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
       else if(action==='start') {
-        buttons.onSelect();
-        if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
+        startDown();startUp();return;
       }
       paint();save();
     });

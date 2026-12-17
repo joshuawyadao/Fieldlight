@@ -32,16 +32,20 @@ const Gregorian = {
 const Timer = { Timer: class {
   start(callback, delay, repeating) {
     // Expose the independent tick and poll callbacks by their Monkey C names.
-    this.slot = repeating ? callback.name : 'oneShot';
+    this.slot = repeating || callback.name === 'singleStart' ? callback.name : 'oneShot';
     mock[this.slot] = callback;
     if (this.slot === 'poll') {
       mock.pollMs = delay;
       this.cancel = mock.schedulePoll?.(callback, delay);
     }
+    if (this.slot === 'singleStart') {
+      this.cancel = mock.scheduleSingleStart?.(callback, delay);
+    }
     if (!repeating) mock.delay = delay;
   }
   stop() {
     this.cancel?.();
+    this.cancel = null;
     if (this.slot) mock[this.slot] = null;
   }
 }};

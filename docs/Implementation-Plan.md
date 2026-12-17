@@ -8,11 +8,11 @@ Replace the conflicting START hold with two quick START presses so Fieldlight ca
 
 ## Action items
 - [x] Trace the key and select callbacks, existing timers, button tests and preview.
-- [ ] Count two physical START taps with up to 350 ms between the first release and second press.
-- [ ] Defer a lone tap outside Camera Mode, guard duplicate events and clear pending input on navigation or hide.
-- [ ] Test GPS, Timing, Weather and guide actions, holds, delayed timers, interruptions and Camera Mode controls.
+- [x] Count two physical START taps with less than 350 ms between the first release and second press.
+- [x] Defer a lone tap outside Camera Mode, guard duplicate events and clear pending input on navigation or hide.
+- [x] Test GPS, Timing, Weather and guide actions, holds, delayed timers, interruptions and Camera Mode controls.
 - [ ] Update the preview, README.md and docs/First-Test.md with the revised controls.
-- [ ] Run focused checks, make check preview and make ready, and verify both round displays.
+- [x] Run focused checks, make check preview and make ready, and verify both round displays.
 - [ ] Push to PR #2 and check CI, reviews and mergeability.
 
 ## Open questions

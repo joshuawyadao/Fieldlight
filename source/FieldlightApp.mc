@@ -56,6 +56,7 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() {
+        view.cancelStart();
         if (view.camera.active) {
             view.exitCamera();
             return true;

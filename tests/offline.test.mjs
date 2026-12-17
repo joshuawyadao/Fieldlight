@@ -679,35 +679,153 @@ test('UP recovers from a missing release and accepts native behaviors after key-
   view.onHide();
 });
 
-test('START tap and hold preserve the selected guide and suppress trailing select', () => {
-  const {mock, FieldlightApp} = boot();
-  const [view, keys] = new FieldlightApp().getInitialView();
-  view.onShow();
-  keys.onMenu();
+// A physical press may arrive with SELECT before release, after it, or both.
+function tapStart(mock, keys, code = 18, duration = 70, order = 'both') {
+  const start = {getKey: () => code};
+  keys.onKeyPressed(start);
+  mock.millis += duration;
+  if (order === 'before' || order === 'both') keys.onSelect();
+  keys.onKeyReleased(start);
+  if (order === 'after' || order === 'both') keys.onSelect();
+}
+
+function finishSingle(mock) {
+  assert.equal(mock.delay, 350);
+  mock.millis += mock.delay;
+  mock.singleStart();
+}
+
+test('double START keeps the guide card and ignores holds and duplicate SELECT callbacks', () => {
   for (const code of [4, 18]) {
-    const start = {getKey: () => code};
-    keys.onKeyPressed(start);
-    keys.onSelect();
-    mock.millis += 80;
-    keys.onKeyReleased(start);
-    keys.onSelect();
+    const {mock, FieldlightApp} = boot();
+    const [view, keys] = new FieldlightApp().getInitialView();
+    view.onShow();
+    keys.onMenu();
+    keys.onNextPage();
+    tapStart(mock, keys, code, 700);
+    assert.equal(view.camera.active, false);
+    assert.equal(view.guide.panel, 0);
+    assert.ok(mock.singleStart == null);
+    tapStart(mock, keys, code);
+    assert.equal(view.guide.panel, 0);
+    finishSingle(mock);
     assert.equal(view.guide.panel, 1);
-    keys.onKeyPressed(start);
-    mock.millis += 700;
-    keys.onKeyReleased(start);
-    keys.onSelect();
+    tapStart(mock, keys, code, 60, 'after');
+    const delayed = mock.singleStart;
+    mock.millis += 180;
+    tapStart(mock, keys, code, 80, 'before');
     assert.ok(view.camera.active);
+    assert.equal(view.camera.unlocked, false);
+    assert.equal(mock.singleStart, null);
+    mock.millis += 400;
+    delayed();
     keys.onNextPage();
     keys.onPreviousPage();
     keys.onMenu();
-    assert.equal(view.guide.scene, 0);
+    assert.equal(view.guide.scene, 1);
     assert.equal(view.guide.panel, 1);
+    assert.equal(view.camera.unlocked, true);
+    tapStart(mock, keys, code, 700);
+    assert.ok(view.camera.active);
+    assert.equal(view.guide.panel, 1);
+    tapStart(mock, keys, code);
+    assert.equal(view.guide.panel, 2, 'single START is immediate in Camera Mode');
     keys.onBack();
     assert.equal(mock.rotation, null);
     assert.equal(mock.poll, null);
     assert.ok(view.guide.active);
     assert.equal(view.camera.active, false);
-    keys.onBack();
+    assert.equal(view.guide.panel, 2);
+    view.onHide();
+  }
+});
+
+test('double START preserves GPS state, light window and forecast on each page', () => {
+  for (const page of [0, 1, 2]) {
+    const {mock, FieldlightApp, fix, run} = boot();
+    mock.epoch = Date.parse('2026-12-12T16:35:00-08:00') / 1000;
+    mock.position = fix(37.77, -122.42, mock.epoch);
+    mock.hours = run('[1,2,3].map(i=>({forecastTime:new Time.Moment(mock.epoch+i*3600)}))');
+    const [view, keys] = new FieldlightApp().getInitialView();
+    view.onShow();
+    for (let i = 0; i < page; i++) keys.onNextPage();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const {windowIndex, forecastIndex, seeking} = view;
+      tapStart(mock, keys);
+      assert.equal(view.seeking, seeking);
+      mock.millis += 120;
+      tapStart(mock, keys);
+      assert.ok(view.camera.active);
+      assert.equal(view.page, page);
+      assert.equal(view.windowIndex, windowIndex);
+      assert.equal(view.forecastIndex, forecastIndex);
+      assert.equal(view.seeking, seeking);
+      keys.onBack();
+      tapStart(mock, keys);
+      finishSingle(mock);
+      if (page === 0) assert.equal(view.seeking != null, attempt === 0);
+      if (page === 1) assert.equal(view.windowIndex, (windowIndex + 1) % 4);
+      if (page === 2) assert.equal(view.forecastIndex, forecastIndex + 1);
+    }
+    view.onHide();
+  }
+});
+
+test('START uses the gap before the second press, even with late timer delivery', () => {
+  const {mock, FieldlightApp} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  const start = {getKey: () => 18};
+  view.onShow();
+  keys.onMenu();
+  tapStart(mock, keys);
+  const delayed = mock.singleStart;
+  mock.millis += 349;
+  keys.onKeyPressed(start);
+  mock.millis += 120;
+  delayed();
+  assert.equal(view.guide.panel, 0);
+  keys.onKeyReleased(start);
+  assert.ok(view.camera.active);
+  keys.onBack();
+  tapStart(mock, keys);
+  const overdue = mock.singleStart;
+  mock.millis += 351;
+  tapStart(mock, keys);
+  assert.equal(view.camera.active, false);
+  assert.equal(view.guide.panel, 1, 'expired tap runs exactly once');
+  overdue();
+  assert.equal(view.guide.panel, 1);
+  finishSingle(mock);
+  assert.equal(view.guide.panel, 2);
+});
+
+test('a pending START is canceled on navigation, hide, or a second hold', () => {
+  for (const action of ['next', 'previous', 'menu', 'back', 'hide', 'hold', 'up']) {
+    const {mock, FieldlightApp} = boot();
+    const [view, keys] = new FieldlightApp().getInitialView();
+    view.onShow();
+    keys.onMenu();
+    tapStart(mock, keys);
+    const delayed = mock.singleStart;
+    mock.millis += 90;
+    if (action === 'next') keys.onNextPage();
+    if (action === 'previous') keys.onPreviousPage();
+    if (action === 'menu') keys.onMenu();
+    if (action === 'back') keys.onBack();
+    if (action === 'hide') { view.onHide(); view.onShow(); }
+    if (action === 'hold') tapStart(mock, keys, 18, 700);
+    if (action === 'up') keys.onKeyPressed({getKey: () => 13});
+    assert.equal(mock.singleStart, null, action);
+    mock.millis += 700;
+    delayed();
+    assert.equal(view.camera.active, false);
+    assert.equal(view.guide.panel, 0);
+    assert.equal(mock.gps, null);
+    if (action === 'up') {
+      mock.oneShot();
+      assert.equal(view.guide.active, false);
+    }
+    view.onHide();
   }
 });
 

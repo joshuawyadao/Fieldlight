@@ -14,7 +14,7 @@ class FieldView extends WatchUi.View {
     var weather as FieldWeather;
     var camera as CameraMode;
     var startSince;
-    var startPending = false;
+    var firstTapAt;
     var startReleased;
     var guide as FieldGuide;
     var location as Position.Location?;
@@ -28,8 +28,9 @@ class FieldView extends WatchUi.View {
     var visible = false;
     var timer as Timer.Timer;
     const HOLD_MS = 600;
+    const DOUBLE_MS = 350;
     const RELEASE_TAIL_MS = 150;
-    var upTimer as Timer.Timer;
+    var keyTimer as Timer.Timer;
     var upSince;
     var upPagePending = false;
     var upHandled = false;
@@ -44,7 +45,7 @@ class FieldView extends WatchUi.View {
     function initialize() {
         View.initialize();
         timer = new Timer.Timer();
-        upTimer = new Timer.Timer();
+        keyTimer = new Timer.Timer();
         weather = new FieldWeather();
         camera = new CameraMode();
         guide = new FieldGuide();
@@ -190,6 +191,7 @@ class FieldView extends WatchUi.View {
 
     function enterCamera() {
         if (!visible || camera.active) { return; }
+        cancelStart();
         camera.enter();
         compass();
         WatchUi.requestUpdate();
@@ -201,29 +203,68 @@ class FieldView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // UP holds and pending START taps are mutually exclusive and share a timer.
     function cancelStart() {
+        if (firstTapAt != null) { keyTimer.stop(); }
+        firstTapAt = null;
         startSince = null;
-        startPending = false;
         startReleased = null;
     }
 
-    // Garmin can deliver the select behavior on either side of release.
+    function pressStart() {
+        cancelUp();
+        var pressed = System.getTimer();
+        if (firstTapAt != null) {
+            keyTimer.stop();
+            if (startSince != null) {
+                // Recover from a missing release during a previous pair.
+                firstTapAt = null;
+            } else if (pressed - firstTapAt >= DOUBLE_MS) {
+                // The first tap expired before its timer was delivered.
+                firstTapAt = null;
+                select();
+            }
+        }
+        startSince = pressed;
+        startReleased = null;
+    }
+
     function releaseStart() {
         if (startSince == null) { return; }
         var released = System.getTimer();
-        if (released - startSince >= HOLD_MS) {
-            if (camera.active) { exitCamera(); }
-            else { enterCamera(); }
+        var held = released - startSince >= HOLD_MS;
+        startSince = null;
+        if (held) {
+            // Leave long START to Garmin's Voice Command shortcut.
+            cancelStart();
+        } else if (camera.active) {
+            select();
+        } else if (firstTapAt != null) {
+            enterCamera();
+        } else {
+            firstTapAt = released;
+            keyTimer.start(method(:singleStart), DOUBLE_MS, false);
         }
-        else if (startPending) { select(); }
-        else { cancelStart(); return; }
-        cancelStart();
         startReleased = released;
     }
 
+    function singleStart() as Void {
+        if (!visible || firstTapAt == null || startSince != null) { return; }
+        // A queued callback from an earlier tap must not commit a newer tap.
+        var remaining = DOUBLE_MS - (System.getTimer() - firstTapAt);
+        keyTimer.stop();
+        if (remaining > 0) {
+            keyTimer.start(method(:singleStart), remaining < 50 ? 50 : remaining, false);
+            return;
+        }
+        firstTapAt = null;
+        select();
+    }
+
+    // Count physical presses only on release. Garmin can also deliver SELECT
+    // before or after that release. Preserve standalone select gestures.
     function startAction() {
-        if (!visible) { return; }
-        if (startSince != null) { startPending = true; return; }
+        if (!visible || startSince != null || firstTapAt != null) { return; }
         if (startReleased != null && System.getTimer() - startReleased < RELEASE_TAIL_MS) { return; }
         select();
     }
@@ -231,10 +272,11 @@ class FieldView extends WatchUi.View {
     // A new press must work even if the last UP never sent its release.
     // MENU can also be the long-press part of an UP that is still down.
     function keyDown(key) {
-        cancelStart();
         if (visible && (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER)) {
-            startSince = System.getTimer();
+            pressStart();
+            return;
         }
+        cancelStart();
         if (key == WatchUi.KEY_MENU) {
             upReleasedAt = null;
             return;
@@ -242,11 +284,11 @@ class FieldView extends WatchUi.View {
         cancelUp();
         if (!visible || camera.active || key != WatchUi.KEY_UP) { return; }
         upSince = System.getTimer();
-        upTimer.start(method(:heldUp), HOLD_MS, false);
+        keyTimer.start(method(:heldUp), HOLD_MS, false);
     }
 
     function cancelUp() {
-        if (upSince != null) { upTimer.stop(); }
+        if (upSince != null) { keyTimer.stop(); }
         upSince = null;
         upPagePending = false;
         upReleasedAt = null;
@@ -294,6 +336,7 @@ class FieldView extends WatchUi.View {
     // light window. Returning refreshes time-dependent data before redrawing.
     function showGuide() {
         if (!visible || camera.active || justReleasedUp()) { return; }
+        cancelStart();
         if (upSince != null) {
             if (upHandled) { return; }
             upHandled = true;
@@ -317,6 +360,7 @@ class FieldView extends WatchUi.View {
     }
 
     function changePage(step as Number) {
+        cancelStart();
         if (camera.active) {
             if (visible && step == 1) { camera.toggle(); }
             return;
