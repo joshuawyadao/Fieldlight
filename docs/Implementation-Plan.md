@@ -1,24 +1,20 @@
 # Plan
 
-Replace the conflicting START hold with two quick START presses so Fieldlight can open Camera Mode without changing Garmin Voice Command settings.
+Restore Camera Mode rotation when direct acceleration readings stall and bound each unlocked session so a missed lock cannot keep the sensor running indefinitely.
 
 ## Scope
-- In: Update PR #2 on feature/camera-rotation, keep single START actions, DOWN rotation locking, BACK exit and the browser preview aligned.
-- Out: Remapping system shortcuts, changing rotation or storage, installing on hardware and merging.
+- In: Update PR #2 on feature/camera-rotation with sensor validation, a 15-second unlock limit, visible status, tests, preview and watch instructions.
+- Out: Installing a build, changing Garmin settings, merging or claiming the cause of the physical watch freeze.
 
 ## Action items
-- [x] Trace the key and select callbacks, existing timers, button tests and preview.
-- [x] Count two physical START taps with less than 350 ms between the first release and second press.
-- [x] Defer a lone tap outside Camera Mode, guard duplicate events and clear pending input on navigation or hide.
-- [x] Test GPS, Timing, Weather and guide actions, holds, delayed timers, interruptions and Camera Mode controls.
-- [x] Update the preview, README.md and docs/First-Test.md with the revised controls.
-- [x] Run focused checks, make check preview and make ready, and verify both round displays.
-- [x] Prepare the branch for PR #2 with the new controls and test results.
-
-## Verification
-- All 39 offline tests passed. Both Solar builds compiled and both simulator bezels opened Camera Mode on the selected guide panel.
-- Both browser preview sizes passed timed single and double presses, holds, rotation, locking and re-entry.
-- After pushing, check PR #2 for CI, reviews and mergeability. Verify the shortcut with Voice Command enabled on the physical watch in the next field test.
+- [x] Trace the watch input, sensor, drawing and cleanup paths and reproduce stale readings in the host adapter.
+- [ ] Add failing offline cases for stale and invalid data, delayed batches, expiry, callback cleanup, retries and preserving the last confirmed angle.
+- [ ] Keep 100 ms smoothing for fresh samples and let usable batches take over when direct data stalls without allowing stale values to reverse a turn.
+- [ ] Enforce 15 seconds per unlock with elapsed time, release resources on failures and timeout, and keep DOWN and BACK available.
+- [ ] Show unambiguous tracking and timeout status, and keep the preview synchronized even at a stationary angle.
+- [ ] Cover native math and timing, run focused checks, make check preview, make ready and both Solar simulator profiles.
+- [ ] Update README.md and docs/First-Test.md with the limits, controls, recovery and physical verification gap.
+- [ ] Prepare the branch for PR #2 and verify the pushed revision with CI and review.
 
 ## Open questions
 - None
