@@ -904,7 +904,7 @@ for (const size of [260,280]) {
 }
 
 for (const size of [260, 280]) {
-  test(size + 'px polls at 10 Hz only while unlocked and saves the last visible frame', () => {
+  test(size + 'px starts at 10 Hz only while unlocked and saves the last visible frame', () => {
     const {mock, FieldlightApp, run} = boot();
     const [view, keys] = new FieldlightApp().getInitialView();
     const dc = display(size), face = display(size);
@@ -986,7 +986,7 @@ function unlockCamera(size = 260) {
   draw();
   keys.onNextPage();
   draw();
-  return {...app, view, keys, draw, batch, frames};
+  return {...app, view, keys, draw, batch, frames, face};
 }
 
 for (const size of [260, 280]) {
@@ -1037,7 +1037,7 @@ test('a new batch redirects the turn and DOWN locks only the visible frame', () 
 test('a flat batch holds a partial turn until a fresh pose arrives', () => {
   const {mock, batch, view} = unlockCamera();
   mock.accel = [0,-1000,0];
-  pollWrist(mock, 10);
+  while (mock.millis < 1000) pollWrist(mock);
   mock.rotation(batch([-1000],[0]));
   pollWrist(mock, 2);
   const partial = view.camera.angle;
@@ -1055,7 +1055,8 @@ test('stalled direct readings yield to wrist batches and cannot reverse the turn
   for (const reading of [[0,-1000,0], [0,0,0], [10,20,990], null]) {
     const {mock, view, keys, batch, draw, frames} = unlockCamera();
     mock.accel = reading;
-    pollWrist(mock, 10);
+    // Freshness depends on elapsed time across changes in poll frequency.
+    while (mock.millis < 1000) pollWrist(mock);
     mock.rotation(batch([-1000,-1000],[0,0]));
     pollWrist(mock, 10);
     draw();
@@ -1199,4 +1200,212 @@ test('a failed direct read falls back to batches without retrying every frame', 
   assert.equal(draw(), 'Timed out');
   assert.equal(mock.rotation, null);
   view.onHide();
+});
+
+test('adaptive tracking uses one timer and returns to idle after direct or batched movement', () => {
+  for (const path of ['direct', 'batch']) {
+    const {mock, view, keys, batch, draw, frames} = unlockCamera();
+    const delays = [];
+    let active = false;
+    mock.schedulePoll = (callback, ms) => {
+      assert.equal(active, false, 'the previous timer must be stopped first');
+      active = true;
+      delays.push(ms);
+      return () => { active = false; };
+    };
+    assert.equal(mock.pollMs, 100);
+    pollWrist(mock, 3);
+    assert.deepEqual(delays, []);
+    if (path === 'direct') mock.accel = [-1000, 0, 0];
+    else mock.rotation(batch([-1000], [0]));
+    pollWrist(mock);
+    assert.equal(mock.pollMs, 50);
+    pollWrist(mock, 10);
+    draw();
+    assert.equal(frames.at(-1), Math.PI / 2);
+    assert.equal(mock.pollMs, 100);
+    assert.deepEqual(delays, [50, 100]);
+    mock.accel = [0, -1000, 0];
+    pollWrist(mock);
+    assert.equal(mock.pollMs, 50);
+    keys.onBack();
+    assert.equal(mock.poll, null);
+    assert.equal(active, false);
+    assert.equal(view.camera.session, null);
+  }
+});
+
+test('a failed fast timer falls back once per unlock and a failed restart releases sensors', () => {
+  for (const failBoth of [false, true]) {
+    const {mock, view, draw, keys} = unlockCamera();
+    const delays = [];
+    mock.schedulePoll = (callback, ms) => {
+      delays.push(ms);
+      if (ms === 50 || failBoth) throw new Error('timer unsupported');
+    };
+    mock.accel = [-1000, 0, 0];
+    pollWrist(mock);
+    assert.deepEqual(delays, [50, 100]);
+    if (failBoth) {
+      assert.equal(draw(), 'No sensor');
+      assert.equal(mock.poll, null);
+      assert.equal(mock.rotation, null);
+      assert.equal(view.camera.angle, 0.5);
+      mock.schedulePoll = null;
+      keys.onNextPage();
+      assert.equal(draw(), 'Unlocked');
+    } else {
+      pollWrist(mock, 10);
+      assert.equal(view.camera.angle, Math.PI / 2);
+      assert.deepEqual(delays, [50, 100]);
+      assert.equal(mock.pollMs, 100);
+    }
+    view.onHide();
+  }
+});
+
+test('physical DOWN toggles on press, ignoring repeats and page events around release', () => {
+  const {keys, mock, view, draw, frames} = unlockCamera();
+  const down = {getKey: () => 8};
+  mock.accel = [-1000, 0, 0];
+  pollWrist(mock);
+  draw();
+  const visible = frames.at(-1);
+  pollWrist(mock);
+  assert.notEqual(view.camera.angle, visible);
+  for (const expected of ['Locked', 'Unlocked', 'Locked']) {
+    assert.equal(keys.onKeyPressed(down), true);
+    assert.equal(draw(), expected);
+    assert.equal(mock.cameraRadians, visible);
+    keys.onKeyPressed(down);
+    keys.onNextPage();
+    mock.millis += 60;
+    keys.onKeyReleased(down);
+    keys.onNextPage();
+    assert.equal(draw(), expected);
+    assert.equal(view.guide.scene, 0);
+  }
+  mock.millis += 300;
+  keys.onNextPage();
+  assert.equal(draw(), 'Unlocked', 'standalone page actions still toggle');
+  keys.onBack();
+  keys.onKeyPressed(down);
+  keys.onKeyReleased(down);
+  keys.onNextPage();
+  assert.equal(view.guide.scene, 1, 'ordinary DOWN advances exactly once');
+  view.onHide();
+});
+
+test('returning to idle between ticks still checks the original unlock deadline', () => {
+  const {mock, draw, view} = unlockCamera();
+  mock.accel = [-1000, 0, 0];
+  pollWrist(mock);
+  mock.accel = null;
+  pollWrist(mock);
+  assert.equal(mock.millis, 150);
+  assert.equal(mock.pollMs, 100);
+  pollWrist(mock, 148);
+  assert.equal(mock.millis, 14950);
+  assert.equal(draw(), 'Unlocked');
+  pollWrist(mock);
+  assert.equal(mock.millis, 15000);
+  assert.equal(draw(), 'Timed out');
+  assert.equal(mock.poll, null);
+  view.onHide();
+});
+
+test('physical DOWN at expiry cannot relock or start another session on release', () => {
+  const {keys, mock, view, draw} = unlockCamera();
+  const down = {getKey: () => 8};
+  mock.millis = 15000;
+  keys.onKeyPressed(down);
+  assert.equal(draw(), 'Timed out');
+  keys.onKeyReleased(down);
+  keys.onNextPage();
+  assert.equal(mock.poll, null);
+  keys.onKeyPressed(down);
+  assert.equal(draw(), 'Unlocked');
+  view.onHide();
+  view.onShow();
+  keys.onKeyPressed(down);
+  assert.equal(draw(), 'Unlocked', 'hiding clears an interrupted press');
+  keys.onKeyReleased(down);
+  view.onHide();
+});
+
+for (const size of [260, 280]) {
+  test(size + 'px reuses guide pixels across rotations and redraws changed content', () => {
+    const {mock, view, keys, draw, face, frames, FieldScreen} = unlockCamera(size);
+    const render = FieldScreen.draw;
+    let paints = 0;
+    FieldScreen.draw = (...args) => { paints++; render(...args); };
+    mock.accel = [-1000, 0, 0];
+    const before = frames.at(-1);
+    for (let i = 0; i < 5; i++) {
+      pollWrist(mock);
+      assert.equal(draw(), 'Unlocked');
+    }
+    assert.notEqual(frames.at(-1), before);
+    mock.tick();
+    draw();
+    assert.equal(paints, 0, 'unchanged guide and angle-only frames reuse the bitmap');
+    keys.onSelect();
+    draw();
+    assert.equal(paints, 1);
+    assert.ok(face.rows.includes('LIGHT CHECK'));
+    mock.evicted = true;
+    draw();
+    mock.evicted = false;
+    assert.equal(paints, 2, 'restore a recycled bitmap');
+    draw();
+    assert.equal(paints, 2);
+    const buffer = view.camera.buffer;
+    keys.onNextPage();
+    assert.equal(draw(), 'Locked');
+    assert.equal(view.camera.buffer, buffer, 'locking reuses the same allocation');
+    assert.equal(paints, 3);
+    keys.onNextPage();
+    assert.equal(draw(), 'Unlocked');
+    assert.equal(paints, 4);
+    mock.millis = 16000;
+    mock.poll();
+    assert.equal(draw(), 'Timed out');
+    assert.equal(paints, 5);
+    keys.onBack();
+    assert.equal(view.camera.buffer, null);
+    view.onHide();
+  });
+}
+
+test('cached pages refresh after GPS, time, START and an intervening size change', () => {
+  const {mock, FieldlightApp, fix} = boot();
+  const [view, keys] = new FieldlightApp().getInitialView();
+  let face, allocations = 0;
+  mock.createBuffer = size => {
+    face = display(size);
+    allocations++;
+    return {getDc: () => face};
+  };
+  function lines(size = 260) {
+    const dc = display(size);
+    dc.drawBitmap2 = () => {};
+    view.onUpdate(dc);
+    return face.rows.join('|');
+  }
+  mock.epoch = Date.parse('2026-12-12T16:35:00Z') / 1000;
+  view.onShow();
+  view.enterCamera();
+  assert.match(lines(), /Location needed/);
+  keys.onSelect();
+  assert.match(lines(), /Finding GPS/);
+  mock.gps(fix(37.77, -122.42, mock.epoch));
+  assert.match(lines(), /GPS now/);
+  mock.epoch += 120;
+  mock.tick();
+  assert.match(lines(), /GPS 2m ago/);
+  assert.equal(allocations, 1);
+  assert.match(lines(280), /GPS 2m ago/);
+  assert.equal(allocations, 2);
+  view.onHide();
+  assert.equal(view.camera.buffer, null);
 });

@@ -108,14 +108,15 @@
   const controls = {size:'47 mm'};
   let view, buttons, closed = false;
   let spoken = [];
-  function makeDc(surface) {
+  function makeDc(surface, labels) {
     const pen=surface.getContext('2d');
     return {
       getWidth() {return surface.width / 2;},
       getHeight() {return surface.height / 2;},
       getFontHeight(font) {return font * 1.14;},
       setColor(ink) {pen.strokeStyle=pen.fillStyle='#'+ink.toString(16).padStart(6,'0');},
-      clear() {pen.save();pen.fillStyle='#000';pen.fillRect(0,0,this.getWidth(),this.getHeight());pen.restore();},
+      clear() {pen.save();pen.fillStyle='#000';pen.fillRect(0,0,this.getWidth(),this.getHeight());pen.restore();
+        if(labels) labels.length=0;},
       setPenWidth(n) {pen.lineWidth=n;},
       drawLine(x,y,u,v) {pen.beginPath();pen.moveTo(x,y);pen.lineTo(u,v);pen.stroke();},
       fillCircle(x,y,r) {pen.beginPath();pen.arc(x,y,r,0,2*Math.PI);pen.fill();},
@@ -123,7 +124,7 @@
       getTextWidthInPixels(label,n) {this.font(n);return pen.measureText(label).width;},
       drawText(x,y,n,label) {
         this.font(n);pen.textBaseline='middle';pen.textAlign='center';
-        pen.fillText(label,x,y+this.getFontHeight(n)/2);spoken.push(label);
+        pen.fillText(label,x,y+this.getFontHeight(n)/2);(labels || spoken).push(label);
       },
       drawBitmap2(x,y,bitmap,options) {
         pen.save();
@@ -132,14 +133,16 @@
         pen.drawImage(bitmap.canvas,x-this.getWidth()/2,y-this.getHeight()/2,
           bitmap.canvas.width/2,bitmap.canvas.height/2);
         pen.restore();
+        spoken=bitmap.labels;
       }
     };
   }
   mock.createBuffer=(width,height)=>{
     const surface=document.createElement('canvas');
     surface.width=width*2;surface.height=height*2;
-    const buffer=makeDc(surface);surface.getContext('2d').scale(2,2);
-    return {getDc:()=>buffer,canvas:surface};
+    const labels=[];
+    const buffer=makeDc(surface,labels);surface.getContext('2d').scale(2,2);
+    return {getDc:()=>buffer,canvas:surface,labels};
   };
   const dc=makeDc(canvas);
   System.getTimer=()=>Math.floor(performance.now());
@@ -326,11 +329,45 @@
     event.preventDefault();startUp();
   });
   start.addEventListener('contextmenu',event=>event.preventDefault());
-  window.addEventListener('blur',()=>{cancelHold();startUp(true);});
+  const down=get('[data-action=down]');
+  const downEvent={getKey:()=>WatchUi.KEY_DOWN};
+  let downPressed=false;
+  function downPress() {
+    if(downPressed || closed || !view.camera?.active) return;
+    downPressed=true;
+    buttons.onKeyPressed(downEvent);
+    paint();save();
+  }
+  function downRelease() {
+    if(!downPressed) return;
+    downPressed=false;
+    buttons.onKeyReleased(downEvent);
+  }
+  down.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    downPress();
+  });
+  for(const event of ['pointerup','pointercancel','pointerleave','blur']) {
+    down.addEventListener(event,downRelease);
+  }
+  down.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!view.camera?.active) return;
+    event.preventDefault();
+    downPress();
+  });
+  down.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!downPressed) return;
+    event.preventDefault();
+    downRelease();
+  });
+  window.addEventListener('blur',()=>{cancelHold();startUp(true);downRelease();});
   for(const button of root.querySelectorAll('button[data-action]')) {
     button.addEventListener('click',event=>{
       const action=button.dataset.action;
       if(action==='up' && consumed) {consumed=false;return;}
+      if(action==='down' && view.camera?.active && event.detail>0) return;
       // Pointer releases are handled above. Keep click-only activation accessible.
       if(action==='start' && event.detail>0) return;
       if(closed){openPage();}

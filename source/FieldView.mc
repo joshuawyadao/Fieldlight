@@ -31,6 +31,8 @@ class FieldView extends WatchUi.View {
     const DOUBLE_MS = 350;
     const RELEASE_TAIL_MS = 150;
     var keyTimer as Timer.Timer;
+    var downHeld = false;
+    var downReleasedAt;
     var upSince;
     var upPagePending = false;
     var upHandled = false;
@@ -69,6 +71,7 @@ class FieldView extends WatchUi.View {
     function onHide() {
         visible = false;
         camera.stop();
+        cancelDown();
         cancelStart();
         cancelUp();
         timer.stop();
@@ -140,6 +143,7 @@ class FieldView extends WatchUi.View {
         cancelFix();
         updateData();
         if (page == 1 && upcoming != null) { windowIndex = upcoming[2]; }
+        if (!guide.active) { camera.invalidate(); }
         compass();
         WatchUi.requestUpdate();
     }
@@ -156,6 +160,8 @@ class FieldView extends WatchUi.View {
             (upcoming != null && now >= upcoming[0])) {
             updateData();
         }
+        // Live pages have time-dependent labels. A guide card stays fixed.
+        if (!guide.active) { camera.invalidate(); }
         WatchUi.requestUpdate();
     }
 
@@ -201,6 +207,7 @@ class FieldView extends WatchUi.View {
 
     function exitCamera() {
         camera.leave();
+        cancelDown();
         compass();
         WatchUi.requestUpdate();
     }
@@ -276,17 +283,46 @@ class FieldView extends WatchUi.View {
     function keyDown(key) {
         if (visible && (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER)) {
             pressStart();
-            return;
+            return false;
         }
         cancelStart();
         if (key == WatchUi.KEY_MENU) {
             upReleasedAt = null;
-            return;
+            return false;
         }
         cancelUp();
-        if (!visible || camera.active || key != WatchUi.KEY_UP) { return; }
+        if (visible && camera.active && key == WatchUi.KEY_DOWN) {
+            if (!downHeld) {
+                downHeld = true;
+                downReleasedAt = null;
+                camera.toggle();
+            }
+            return true;
+        }
+        if (!visible || camera.active || key != WatchUi.KEY_UP) { return false; }
         upSince = System.getTimer();
         keyTimer.start(method(:heldUp), HOLD_MS, false);
+        return false;
+    }
+
+    function cancelDown() {
+        downHeld = false;
+        downReleasedAt = null;
+    }
+
+    function releaseDown() {
+        if (!downHeld) { return false; }
+        downHeld = false;
+        downReleasedAt = System.getTimer();
+        return true;
+    }
+
+    // A physical DOWN already toggled on press. Ignore its paired page
+    // callbacks, while still accepting standalone gestures and rapid presses.
+    function nextPage() {
+        if (!visible || downHeld) { return; }
+        if (downReleasedAt != null && System.getTimer() - downReleasedAt < RELEASE_TAIL_MS) { return; }
+        changePage(1);
     }
 
     function cancelUp() {
@@ -382,6 +418,7 @@ class FieldView extends WatchUi.View {
     }
 
     function select() {
+        camera.invalidate();
         if (guide.active) {
             guide.advance();
         } else if (page == 2) {

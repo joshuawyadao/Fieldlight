@@ -49,7 +49,7 @@ const Timer = { Timer: class {
     if (this.slot) mock[this.slot] = null;
   }
 }};
-const WatchUi = { KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
+const WatchUi = { KEY_DOWN: 8, KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
 const View = { initialize() {} }, BehaviorDelegate = View, AppBase = View;
 const Sensor = { enableSensorEvents(fn) { mock.sensor = fn; } };
 Sensor.getInfo = () => ({accel: mock.accel == null ? null : Array.from(mock.accel)});
@@ -76,6 +76,7 @@ Sensor.registerSensorDataListener = fn => { mock.rotation = fn; };
 Sensor.unregisterSensorDataListener = () => { mock.rotation = null; };
 Graphics.createBufferedBitmap = ({width,height}) => {
   const frame = mock.createBuffer(width,height);
+  frame.isCached = () => !mock.evicted;
   return {get: () => frame};
 };
 Graphics.AffineTransform = class {

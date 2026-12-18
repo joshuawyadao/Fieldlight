@@ -53,3 +53,16 @@ function cameraSampleAgeTest(logger) {
     Test.assert(session.expired(session.started + 15000));
     return true;
 }
+
+(:test)
+function cameraAdaptiveIntervalTest(logger) {
+    var session = new WristSession(new CameraMode());
+    var start = session.started;
+    Test.assertEqual(session.intervalFor(false, start), 100);
+    Test.assertEqual(session.intervalFor(true, start + 100), 50);
+    Test.assertEqual(session.intervalFor(false, start + 450), 100);
+    Test.assertEqual(session.intervalFor(false, start + 14900), 100);
+    Test.assertEqual(session.intervalFor(false, start + 14950), 50);
+    Test.assert(session.expired(start + 15000));
+    return true;
+}

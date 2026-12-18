@@ -10,7 +10,7 @@ import Toybox.WatchUi;
 class CameraMode {
     const KEY = "cameraRadians";
     const FOLLOW = 0.65;
-    const MAX_STEP = Math.PI / 10.0; // 18 degrees per 100 ms tick
+    const MAX_STEP = Math.PI / 10.0; // 18 degrees per motion update
     const MIN_TILT_MG = 200;
     const DEGREE = Math.PI / 180.0;
     var active = false;
@@ -22,6 +22,11 @@ class CameraMode {
     var notice;
     var buffer;
     var bufferSize = 0;
+    var dirty = true;
+
+    function invalidate() {
+        dirty = true;
+    }
 
     function enter() {
         var last = Storage.getValue(KEY);
@@ -30,6 +35,7 @@ class CameraMode {
         drawnAngle = saved;
         notice = null;
         active = true;
+        invalidate();
     }
 
     function status() {
@@ -37,7 +43,7 @@ class CameraMode {
         return unlocked ? "Unlocked" : "Locked";
     }
 
-    function stop() {
+    function endTracking() {
         unlocked = false;
         if (session != null) {
             session.stop();
@@ -46,6 +52,13 @@ class CameraMode {
         notice = null;
         angle = saved;
         drawnAngle = saved;
+        invalidate();
+    }
+
+    // Release the bitmap only when leaving or hiding the view. A lock
+    // changes the footer, but the next draw still needs the same surface.
+    function stop() {
+        endTracking();
         buffer = null;
     }
 
@@ -58,10 +71,16 @@ class CameraMode {
     // extend the window or let a late DOWN save an unconfirmed angle.
     function expire() {
         if (!unlocked || !session.expired(System.getTimer())) { return false; }
-        stop();
+        endTracking();
         notice = "Timed out";
         WatchUi.requestUpdate();
         return true;
+    }
+
+    function sensorFailed() {
+        endTracking();
+        notice = "No sensor";
+        WatchUi.requestUpdate();
     }
 
     function toggle() {
@@ -69,7 +88,7 @@ class CameraMode {
         if (unlocked) {
             // A sensor tick may have requested a frame that isn't visible yet.
             saved = drawnAngle;
-            stop();
+            endTracking();
             Storage.setValue(KEY, saved);
         } else {
             notice = null;
@@ -77,9 +96,10 @@ class CameraMode {
             try {
                 session.start();
                 unlocked = true;
+                invalidate();
             } catch (error) {
-                stop();
-                notice = "No sensor";
+                sensorFailed();
+                return;
             }
         }
         WatchUi.requestUpdate();
@@ -120,12 +140,18 @@ class CameraMode {
         if (buffer == null || bufferSize != size) {
             bufferSize = size;
             buffer = Graphics.createBufferedBitmap({ :width => size, :height => size });
+            invalidate();
         }
         var frame = buffer.get();
-        var face = frame.getDc();
-        FieldScreen.draw(face, view);
-        FieldScreen.line(face, 234, status(), 0,
-            unlocked || notice != null ? FieldScreen.GOLD : FieldScreen.SKY);
+        // Rotation changes the transform only. Garmin can reclaim bitmap
+        // pixels between draws even while we retain the reference.
+        if (dirty || !frame.isCached()) {
+            var face = frame.getDc();
+            FieldScreen.draw(face, view);
+            FieldScreen.line(face, 234, status(), 0,
+                unlocked || notice != null ? FieldScreen.GOLD : FieldScreen.SKY);
+            dirty = false;
+        }
         var mid = size * 0.5;
         var transform = new Graphics.AffineTransform();
         transform.translate(mid, mid);
@@ -141,12 +167,15 @@ class CameraMode {
 // Each unlock owns its callbacks. Detach the camera before stopping so a
 // queued reading from an earlier unlock cannot affect a new one.
 class WristSession {
-    const POLL_MS = 100;
+    const IDLE_MS = 100;
+    const MOVING_MS = 50;
     const FRESH_MS = 900;
     const LIMIT_MS = 15000;
     var camera;
     var started;
     var timer = new Timer.Timer();
+    var interval = IDLE_MS;
+    var fastAllowed = true;
     var listening = false;
     var direct = true;
     var lastX;
@@ -169,7 +198,37 @@ class WristSession {
             :accelerometer => { :enabled => true, :sampleRate => 25 }
         });
         listening = true;
-        timer.start(method(:poll), POLL_MS, true);
+        timer.start(method(:poll), interval, true);
+    }
+
+    function intervalFor(moving, now) {
+        // A burst can leave the idle timer half a tick out of phase.
+        // Keep a short final check when the deadline is closer than 100 ms.
+        var remaining = LIMIT_MS - (now - started);
+        return fastAllowed && (moving || remaining < IDLE_MS) ? MOVING_MS : IDLE_MS;
+    }
+
+    function tryInterval(ms) {
+        try {
+            timer.start(method(:poll), ms, true);
+            interval = ms;
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    // Only change the existing timer on transitions. Keep the listener
+    // and original unlock deadline, even if fast updates are unsupported.
+    function setPace(next) {
+        if (next == interval) { return; }
+        timer.stop();
+        if (tryInterval(next)) { return; }
+        if (next == MOVING_MS) {
+            fastAllowed = false;
+            if (tryInterval(IDLE_MS)) { return; }
+        }
+        camera.sensorFailed();
     }
 
     function stop() {
@@ -185,6 +244,7 @@ class WristSession {
         if (camera == null || camera.expire()) { return; }
         // Only this timer advances the display. A batch can change the
         // destination between frames, even if direct reads have failed.
+        var now = System.getTimer();
         var sample = batch;
         if (direct) {
             var a = null;
@@ -193,13 +253,15 @@ class WristSession {
             } catch (error) {
                 direct = false;
             }
-            if (a != null && a.size() >= 2 && acceptDirect(a[0], a[1], System.getTimer())) {
+            if (a != null && a.size() >= 2 && acceptDirect(a[0], a[1], now)) {
                 sample = a;
             }
         }
+        var previous = camera.angle;
         if (sample != null) {
-            camera.moveTo(camera.smooth(camera.angle, sample[0], sample[1]));
+            camera.moveTo(camera.smooth(previous, sample[0], sample[1]));
         }
+        setPace(intervalFor(camera.angle != previous, now));
     }
 
     // Keep smoothing a steady target, but don't steer back to a stale
@@ -217,7 +279,7 @@ class WristSession {
         return batch == null;
     }
 
-    // Allow a one-second batch after nine unchanged 100 ms intervals.
+    // Allow a one-second batch after 900 ms without a fresh direct sample.
     // Until then a delayed batch could pull a live turn backwards.
     function allowBatch(now) {
         return !direct || changedAt == null || now - changedAt >= FRESH_MS;
