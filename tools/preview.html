@@ -16,6 +16,7 @@
   </div>
   <div class="fl-shortcuts">
     <button type="button" class="btn" data-action="menu">Guide · Hold UP</button>
+    <button type="button" class="btn" data-action="camera">Camera · Double-press START</button>
     <div class="fl-summary" aria-live="polite"></div>
   </div>
   <div class="fl-controls">
@@ -24,6 +25,9 @@
     </label>
     <label class="form-label"><span class="fl-pair">Camera heading <output class="tabular-nums" for="fl-aim"></output></span>
       <input id="fl-aim" type="range" class="form-range" min="0" max="359" value="165">
+    </label>
+    <label class="form-label fl-wrist" hidden><span class="fl-pair">Wrist angle <output for="fl-wrist">0°</output></span>
+      <input id="fl-wrist" type="range" class="form-range" min="0" max="359" value="0" aria-label="Simulated wrist angle">
     </label>
   </div>
   <div class="fl-caption text-muted text-small">San Francisco · Dec 12, 2026 · Simulated GPS and weather</div>
@@ -70,7 +74,7 @@
 #fieldlight-fenix .fl-summary, #fieldlight-fenix .fl-caption {text-align:center}
 #fieldlight-fenix .fl-shortcuts {display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap}
 #fieldlight-fenix .fl-watch button[data-action=up] {touch-action:manipulation; user-select:none; -webkit-touch-callout:none}
-#fieldlight-fenix .fl-controls[hidden] {display:none}
+#fieldlight-fenix .fl-controls label[hidden], #fieldlight-fenix .fl-controls[hidden] {display:none}
 #fieldlight-fenix .fl-controls {display:grid; grid-template-columns:1fr 1fr; gap:12px 32px; width:min(100%,540px); margin-inline:auto}
 #fieldlight-fenix .fl-pair {display:flex; justify-content:space-between}
 @container (width < 480px) {
@@ -96,7 +100,7 @@
   const root = document.getElementById('fieldlight-fenix');
   const get = key => root.querySelector(key);
   const canvas = get('canvas'), ctx = canvas.getContext('2d');
-  const time = get('#fl-time'), aim = get('#fl-aim');
+  const time = get('#fl-time'), aim = get('#fl-aim'), wrist = get('#fl-wrist');
   const summary = get('.fl-summary');
   const menu = get('[data-action=menu]');
   const up = get('[data-action=up]');
@@ -104,20 +108,75 @@
   const controls = {size:'47 mm'};
   let view, buttons, closed = false;
   let spoken = [];
-  const dc = {
-    getWidth() {return canvas.width / 2;},
-    getFontHeight(font) {return font * 1.14;},
-    setColor(ink) {ctx.strokeStyle=ctx.fillStyle='#'+ink.toString(16).padStart(6,'0');},
-    clear() {ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,280,280);ctx.restore();},
-    setPenWidth(n) {ctx.lineWidth=n;},
-    drawLine(x,y,u,v) {ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();},
-    fillCircle(x,y,r) {ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();},
-    font(n) {ctx.font=(n>=23?'700 ':'550 ')+n+'px -apple-system, BlinkMacSystemFont, Arial, sans-serif';},
-    getTextWidthInPixels(text,n) {this.font(n);return ctx.measureText(text).width;},
-    drawText(x,y,n,text) {
-      this.font(n);ctx.textBaseline='middle';ctx.textAlign='center';
-      ctx.fillText(text,x,y+this.getFontHeight(n)/2);spoken.push(text);
-    }
+  function makeDc(surface, labels) {
+    const pen=surface.getContext('2d');
+    return {
+      getWidth() {return surface.width / 2;},
+      getHeight() {return surface.height / 2;},
+      getFontHeight(font) {return font * 1.14;},
+      setColor(ink) {pen.strokeStyle=pen.fillStyle='#'+ink.toString(16).padStart(6,'0');},
+      clear() {pen.save();pen.fillStyle='#000';pen.fillRect(0,0,this.getWidth(),this.getHeight());pen.restore();
+        if(labels) labels.length=0;},
+      setPenWidth(n) {pen.lineWidth=n;},
+      drawLine(x,y,u,v) {pen.beginPath();pen.moveTo(x,y);pen.lineTo(u,v);pen.stroke();},
+      fillCircle(x,y,r) {pen.beginPath();pen.arc(x,y,r,0,2*Math.PI);pen.fill();},
+      font(n) {pen.font=(n>=23?'700 ':'550 ')+n+'px -apple-system, BlinkMacSystemFont, Arial, sans-serif';},
+      getTextWidthInPixels(label,n) {this.font(n);return pen.measureText(label).width;},
+      drawText(x,y,n,label) {
+        this.font(n);pen.textBaseline='middle';pen.textAlign='center';
+        pen.fillText(label,x,y+this.getFontHeight(n)/2);(labels || spoken).push(label);
+      },
+      drawBitmap2(x,y,bitmap,options) {
+        pen.save();
+        pen.translate(this.getWidth()/2,this.getHeight()/2);
+        pen.rotate(options?.transform?.angle || 0);
+        pen.drawImage(bitmap.canvas,x-this.getWidth()/2,y-this.getHeight()/2,
+          bitmap.canvas.width/2,bitmap.canvas.height/2);
+        pen.restore();
+        spoken=bitmap.labels;
+      }
+    };
+  }
+  mock.createBuffer=(width,height)=>{
+    const surface=document.createElement('canvas');
+    surface.width=width*2;surface.height=height*2;
+    const labels=[];
+    const buffer=makeDc(surface,labels);surface.getContext('2d').scale(2,2);
+    return {getDc:()=>buffer,canvas:surface,labels};
+  };
+  const dc=makeDc(canvas);
+  System.getTimer=()=>Math.floor(performance.now());
+  function finishStart() {
+    if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
+    paint();save();
+  }
+  mock.scheduleSingleStart=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const timeout=setTimeout(()=>{
+      if(!active || closed || owner!==view) return;
+      active=false;
+      callback();
+      if(owner===view && !closed) finishStart();
+    },delayMs);
+    return ()=>{active=false;clearTimeout(timeout);};
+  };
+  mock.schedulePoll=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const interval=setInterval(()=>{
+      if(!active || closed || view!==owner || !owner.camera?.active || !owner.camera.unlocked) return;
+      const radians=Number(wrist.value)*Math.PI/180;
+      mock.accel=[-1000*Math.sin(radians),-1000*Math.cos(radians),0];
+      const before=owner.camera.angle;
+      const beforeStatus=owner.camera.status();
+      callback();
+      // A timeout can stop this interval inside callback without changing the
+      // angle. Draw its status before the interval goes away.
+      if(view===owner && !closed && owner.camera?.active &&
+          (owner.camera.angle!==before || owner.camera.status()!==beforeStatus)) paint();
+    },delayMs);
+    return ()=>{active=false;clearInterval(interval);};
   };
   function sample() {
     mock.offset=-28800;
@@ -139,11 +198,17 @@
     get('[for=fl-time]').value=FieldScreen.clock(FieldScreen.localInfo(mock.epoch,view.location));
     get('[for=fl-aim]').value=degrees+'° '+FieldScreen.compassPoint(degrees);
     const guide = view.guide;
-    get('.fl-controls').hidden = closed || guide.active;
-    menu.hidden = closed;
+    get('.fl-controls').hidden = closed || (guide.active && !view.camera.active);
+    time.parentElement.hidden = view.camera.active;
+    aim.parentElement.hidden = view.camera.active;
+    menu.hidden = closed || view.camera?.active;
+    get('[data-action=camera]').hidden = closed;
+    get('[data-action=camera]').textContent = view.camera?.active ? 'Leave Camera Mode · BACK' : 'Camera · Double-press START';
+    get('.fl-wrist').hidden = closed || !view.camera?.active;
+    get('[for=fl-wrist]').value = wrist.value + '°';
     menu.textContent = guide.active ? 'Close guide' : 'Guide · Hold UP';
     up.setAttribute('aria-label',guide.active?'Up, previous situation':'Up, previous page. Hold for guide');
-    get('[data-action=down]').setAttribute('aria-label',guide.active?'Down, next situation':'Down, next page');
+    get('[data-action=down]').setAttribute('aria-label',view.camera?.active ? 'Down, toggle rotation lock' : guide.active?'Down, next situation':'Down, next page');
     if (closed) {
       dc.clear();FieldScreen.line(dc,106,'FIELDLIGHT',2,FieldScreen.GOLD);
       FieldScreen.line(dc,150,'START  Open',2,FieldScreen.WHITE);
@@ -151,13 +216,14 @@
     } else {
       if (mock.sensor) mock.sensor({heading:degrees*Solar.RAD});
       view.onUpdate(dc);
-      summary.textContent=guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
+      summary.textContent=view.camera?.active ? 'Camera · '+view.camera.status()+
+        (view.camera.unlocked?' · DOWN to lock':' · DOWN to unlock') : guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
         'Timing  ·  START cycles dawn and dusk',
         'Weather  ·  START shows the next hour'][view.page];
     }
     canvas.setAttribute('aria-label',spoken.join(', '));
     const startLabel=guide.active?'Start, '+guide.ACTIONS[guide.panel]:summary.textContent;
-    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':startLabel);
+    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':view.camera?.active?'Start, use BACK to leave Camera Mode':startLabel);
     for (const button of root.querySelectorAll('button')) {
       button.disabled=closed && button.dataset.action!=='start';
     }
@@ -166,6 +232,7 @@
     // The time slider rebuilds the sample feed. Preserve the chosen instant
     // across that rebuild. Saved snapshots already include their original time.
     const selected = view?.weather.hours[view.forecastIndex-1]?.[0];
+    const wasCamera = view?.camera?.active;
     if (view) view.onHide();
     closed=false;sample();
     [view,buttons]=new FieldlightApp().getInitialView();
@@ -186,18 +253,21 @@
     if(page===2 && Number.isInteger(detail) && detail>0 && detail<=view.weather.hours.length) {
       for(let i=0;i<detail;i++) buttons.onSelect();
     }
+    if (!restoring && wasCamera) view.enterCamera();
     paint();
   }
   function save() {
     const state={time:Number(time.value),heading:Number(aim.value),page:view.page,
       index:view.page===1?view.windowIndex:view.forecastIndex,closed,
-      guide:view.guide.active,scene:view.guide.scene,panel:view.guide.panel};
+      guide:view.guide.active,scene:view.guide.scene,panel:view.guide.panel,
+      camera:view.camera?.active,wrist:Number(wrist.value)};
     window.openai?.setWidgetState?.({modelContent:null, privateContent:state}).catch(()=>{});
   }
   function restore(snapshot) {
     const state=snapshot?.privateContent||{};
     time.value=Number.isFinite(state.time)?state.time:995;
     aim.value=Number.isFinite(state.heading)?state.heading:165;
+    wrist.value=Number.isFinite(state.wrist)?state.wrist:0;
     openPage(state.page,state.index,state.scene,true);
     if(state.guide && !state.closed) {
       buttons.onMenu();
@@ -205,6 +275,7 @@
         for(let i=0;i<state.panel;i++) buttons.onSelect();
       }
     }
+    if(state.camera && !state.closed)view.enterCamera();
     if(state.closed){closed=true;view.onHide();}
     paint();
   }
@@ -222,25 +293,98 @@
   });
   for(const event of ['pointerup','pointercancel','pointerleave']) up.addEventListener(event,cancelHold);
   up.addEventListener('contextmenu',event=>event.preventDefault());
-  window.addEventListener('blur',cancelHold);
+  const start=get('[data-action=start]');
+  const startEvent={getKey:()=>WatchUi.KEY_START};
+  let startPressed=false;
+  function startDown() {
+    if(startPressed) return;
+    startPressed=true;
+    if(!closed) buttons.onKeyPressed(startEvent);
+  }
+  function startUp(cancelled=false) {
+    if(!startPressed) return;
+    startPressed=false;
+    if(closed){if(!cancelled){openPage();save();}return;}
+    if(cancelled){view.cancelStart();return;}
+    buttons.onKeyReleased(startEvent);
+    buttons.onSelect();
+    if(view.firstTapAt == null) finishStart();
+  }
+  start.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    startDown();
+  });
+  start.addEventListener('pointerup',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    startUp();
+  });
+  start.addEventListener('pointercancel',()=>startUp(true));
+  start.addEventListener('pointerleave',()=>startUp(true));
+  start.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startDown();
+  });
+  start.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startUp();
+  });
+  start.addEventListener('contextmenu',event=>event.preventDefault());
+  const down=get('[data-action=down]');
+  const downEvent={getKey:()=>WatchUi.KEY_DOWN};
+  let downPressed=false;
+  function downPress() {
+    if(downPressed || closed || !view.camera?.active) return;
+    downPressed=true;
+    buttons.onKeyPressed(downEvent);
+    paint();save();
+  }
+  function downRelease() {
+    if(!downPressed) return;
+    downPressed=false;
+    buttons.onKeyReleased(downEvent);
+  }
+  down.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    downPress();
+  });
+  for(const event of ['pointerup','pointercancel','pointerleave','blur']) {
+    down.addEventListener(event,downRelease);
+  }
+  down.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!view.camera?.active) return;
+    event.preventDefault();
+    downPress();
+  });
+  down.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!downPressed) return;
+    event.preventDefault();
+    downRelease();
+  });
+  window.addEventListener('blur',()=>{cancelHold();startUp(true);downRelease();});
   for(const button of root.querySelectorAll('button[data-action]')) {
-    button.addEventListener('click',()=>{
+    button.addEventListener('click',event=>{
       const action=button.dataset.action;
       if(action==='up' && consumed) {consumed=false;return;}
+      if(action==='down' && view.camera?.active && event.detail>0) return;
+      // Pointer releases are handled above. Keep click-only activation accessible.
+      if(action==='start' && event.detail>0) return;
       if(closed){openPage();}
       else if(action==='menu') buttons.onMenu();
+      else if(action==='camera') { if(view.camera?.active) buttons.onBack(); else view.enterCamera(); }
       else if(action==='up') buttons.onPreviousPage();
       else if(action==='down') buttons.onNextPage();
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
       else if(action==='start') {
-        buttons.onSelect();
-        if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
+        startDown();startUp();return;
       }
       paint();save();
     });
   }
   time.addEventListener('input',()=>openPage(view.page,0,view.guide.scene));
   aim.addEventListener('input',paint);
+  wrist.addEventListener('input',()=>{get('[for=fl-wrist]').value = wrist.value + '°';});
   time.addEventListener('change',save);aim.addEventListener('change',save);
   restore(window.openai?.widgetState);
   window.addEventListener('openai:set_globals',event=>{

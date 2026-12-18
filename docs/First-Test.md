@@ -15,6 +15,19 @@ The question for this test is whether you can spot the answer in one glance and 
 
 If the display or buttons fail in the simulator, record the model, screen, input and result. For a watch trial, follow the [sideload steps](../README.md#build-and-install) using only the matching release above.
 
+## Camera Mode
+
+Check both Solar simulators first. On the 47 mm watch, the previous build kept text upright and turned more smoothly. The 15-second timeout worked. Wrist tracking and DOWN still felt slow. Check those two behaviors again on this build. An earlier build appeared to stop responding to buttons. The cause is unconfirmed. The timeout requires the app to keep processing events and cannot restart a stalled watch.
+
+If controls stop responding, stop testing. Try BACK once. If the watch stays unresponsive, follow [Garmin’s restart guidance](https://support.garmin.com/en-US/?faq=LePCURziXd4A5qZLwqKEwA). Keep Fieldlight closed after recovery. Record the model, firmware, last visible label and elapsed time without trying to repeat the freeze.
+
+1. Leave the Voice Command shortcut enabled. Choose a guide card and tap START once. Wait for **LIGHT CHECK**. Double-press START with less than 350 ms between taps. Confirm **Locked** appears on the same tip and Voice Command stays closed.
+2. Press **DOWN** (bottom left) and briefly keep it pressed. Look for amber **Unlocked** before release. Releasing should leave it unlocked. Wait until 15 seconds have passed since the press. Expect **Timed out** and the previously saved angle on the same card. DOWN starts a fresh attempt. BACK exits to the six dots. If startup fails, expect **No sensor** and a working BACK button.
+3. In the browser preview, unlock, move the wrist slider and press DOWN mid-turn. **Locked** should preserve the visible frame. Check both pointer and keyboard activation. Press START and verify the next guide tip and lock label appear together. Unlock, change the angle again and allow the timeout to restore that lock. Repeat without moving the slider. Confirm a manual lock lasts past 15 seconds.
+4. Unlock, change angle and press BACK. Re-enter and confirm the previous lock survived. Double-press START on Light, Timing and Weather. Check that entry leaves GPS, the selected light window and the forecast hour unchanged. Check that BACK restores ordinary navigation and the Light compass resumes with a valid fix.
+5. On the updated watch build, hold the face nearly vertical with its 12 o’clock edge up. Unlock and check that the text settles upright. Slowly rotate to each side, then past 180°. Watch for several small steps after a large turn and a smooth 180° crossing. Check that the text holds still when the watch is nearly flat and the footer stays readable. The target is 10 Hz at rest and 20 Hz during a turn. Note any pause before movement starts separately from how long it takes to catch up. Sensor readings may arrive less frequently.
+6. Press DOWN mid-turn to lock the visible angle. Release and confirm the screen stays locked. Unlock again, move, pause and move once more. Check that **Timed out** restores the lock 15 seconds after unlocking, regardless of movement. Change grip and reopen Fieldlight to check persistence.
+
 ## UP button check
 
 Test the middle-left button on the watch. The previous 47 mm build sometimes stayed on Light during a hold or left the guide open after a second hold on Weather. The revised handler passed the bezel checks on both Solar simulators. Repeat them on hardware before merging.
@@ -32,13 +45,13 @@ If a hold fails, note the page, the watch software version, what appeared while 
 
 ## Clock and forecast checks
 
-- **Forecast refresh.** Just before the hour, use START twice from current conditions to select the second forecast. Note the date and hour. Open the guide, close it after the hour changes and verify the selected time remains. The weather values can update. Repeat with Weather left open. If Garmin withdraws the selected hour or it expires, expect current conditions.
+- **Forecast refresh.** Just before the hour, tap START from current conditions, wait for the first forecast, then tap START again to select the second. Note the date and hour. Open the guide, close it after the hour changes and verify the selected time remains. The weather values can update. Repeat with Weather left open. If Garmin withdraws the selected hour or it expires, expect current conditions.
 - **Clock changes.** With a recent GPS fix, check the next sunrise on Light against the same date on Timing. Compare with a local sunrise reference for the shoot location. A countdown measures elapsed time even if the local clock jumps or repeats an hour.
 - **Simulator.** The native tests in `tests/LocalTimeTests.mc` check March and November transitions and a local midnight using fixed San Francisco examples. Run both Solar test targets. No change to the Mac or watch clock is needed.
 
 ## First five minutes
 
-- [ ] **Guide.** From Weather, press BACK for Light. Hold UP to open the guide. On a fresh launch the first card is Backlit portrait. Press DOWN once from that card for Walking portrait. Read the shutter speed, then use START twice for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
+- [ ] **Guide.** From Weather, press BACK for Light. Hold UP to open the guide. On a fresh launch the first card is Backlit portrait. Press DOWN once from that card for Walking portrait. Read the shutter speed, tap START, wait for the light check and tap START again for the blur fix. Expect 1/500 and a suggestion to try 1/1000.
 - [ ] **Get back quickly.** Press BACK twice to return to Light. Hold UP again. Walking portrait should reappear at settings. Hold UP to close it.
 - [ ] **Direction.** Outdoors, use START for GPS. Hold the watch level with 12 o’clock toward the subject. Rock your wrist slightly near a label change. The dot should move while the words stay steady. Turn a quarter turn and expect the label to update. Without heading data, expect a numeric bearing only.
 - [ ] **Timing.** Press DOWN. Check that the date and next light window make sense in local time. START cycles dawn and dusk. Verify text fit around the dial.
