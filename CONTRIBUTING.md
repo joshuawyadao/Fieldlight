@@ -16,7 +16,7 @@ If you do not have write access, fork the repository and use the same branch nam
 
 ## Check the change
 
-- Use Node.js 20 or later and GNU Make for offline tests and the browser preview. No account or private key is required.
+- Use GNU Make and a current Node.js 24 release to match CI. On Node 26, run `nvm install 26` and confirm `node -v` shows at least 26.15.1. Both `make check` and `make preview` reject earlier 26.x releases. If Make still selects an older binary, check the `NODE` override in `local.mk` or pass `NODE="$(command -v node)"`. No account or private key is required.
 - For screen changes, check 260 px and 280 px round displays. Include the buttons pressed and expected result in the pull request.
 - For native changes, follow the [first-test guide](docs/First-Test.md) when possible. Distinguish offline results, Garmin simulator results and hardware observations.
 - Use fictional or public example locations. Remove GPS traces and sensitive screenshots. Keep `local.mk`, keys, SDK files and build output local.

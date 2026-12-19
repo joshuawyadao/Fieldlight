@@ -6,6 +6,16 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { devicesDirectory, installedSizes, planBuilds, runReady } from '../tools/ready.mjs';
+import { needsNodePatch } from '../tools/check-node.mjs';
+
+test('blocks affected Node 26 builds without rejecting CI or patched versions', () => {
+  for (const version of ['26.0.0', '26.12.1', '26.14.9', '26.15.0', '26.15.1-rc.1']) {
+    assert.equal(needsNodePatch(version), true, version);
+  }
+  for (const version of ['22.22.3', '24.0.0', '26.15.1', '26.15.2', '26.16.0', '27.0.0']) {
+    assert.equal(needsNodePatch(version), false, version);
+  }
+});
 
 test('checks both official Solar profiles and treats incomplete downloads as missing', () => {
   const directory = '/device-library';
