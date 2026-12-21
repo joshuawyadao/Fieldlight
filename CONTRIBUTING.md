@@ -27,7 +27,9 @@ If you do not have write access, fork the repository and use the same branch nam
 
 Run `make verify` from the Git checkout. It runs `make check preview`, checks the generated app and guide markers, tests the guide checker and checks local links. The shorter `make check preview` still works in a source export.
 
-The checker reads working copies of tracked Markdown files. Stage new guides and screenshots by name before running it. It checks inline relative links, simple heading fragments and HTML screenshot paths. Review accuracy, external URLs and more complex Markdown by hand.
+The checker reads working copies of tracked Markdown files. Stage new guides and screenshots by name before running it. It checks inline relative links, simple heading fragments and HTML screenshot paths. For headings that start with `#`, include inline code in the fragment. For example, `## Run make verify` links to `#run-make-verify` even when the command is formatted as code. Repeated headings use the next free suffix such as `-1` or `-2` on that page.
+
+The checker skips inline code examples and fenced blocks. Review accuracy, external URLs and more complex Markdown by hand.
 
 ## Submit
 

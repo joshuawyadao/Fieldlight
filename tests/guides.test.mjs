@@ -40,6 +40,32 @@ test('skips external destinations and literal examples', () => {
   assert.deepEqual(check('[Site](https://example.org/doc#test)\n`[inline](missing)`\n```md\n[example](missing)\n```'), []);
 });
 
+test('keeps inline code text in heading fragments without accepting partial titles', () => {
+  assert.deepEqual(check('## Run `make verify`\n[Run](#run-make-verify)\n[Bad](#run)'),
+    ['README.md — missing heading #run']);
+  assert.deepEqual(check('## Run ``make `verify` ``\n[Run](#run-make-verify)'), []);
+});
+
+test('numbers repeated headings in document order and resolves slug collisions', () => {
+  assert.deepEqual(check('## Setup\n## Setup-1\n## Setup\n[First](#setup)\n[Collision](#setup-1)\n[Last](#setup-2)\n[Absent](#setup-3)'),
+    ['README.md — missing heading #setup-3']);
+  assert.deepEqual(check('[Other](docs/First-Test.md#setup-1)', '## Setup\n## Setup'), []);
+});
+
+test('ignores headings and links inside backtick and tilde fences', () => {
+  assert.deepEqual(check('~~~md\n## Hidden\n[Missing](missing)\n~~~\n````md\n## Concealed\n[Missing](missing)\n````\n[Hidden](#hidden)\n[Concealed](#concealed)'),
+    ['README.md — missing heading #hidden', 'README.md — missing heading #concealed']);
+});
+
+test('resumes checking after CRLF fences and skips literal links in multi-tick spans', () => {
+  const lines = [
+    '~~~~md', '~~~', '[Example](hidden.md)', '~~~~',
+    '  ## Run `make verify` ##', '[Run](#run-make-verify)',
+    '``a ` [Example](hidden.md) ` b``', '[Real](gone.md)',
+  ];
+  assert.deepEqual(check(lines.join('\r\n')), ['README.md — missing or non-local target gone.md']);
+});
+
 test('rejects malformed escapes, absolute paths and paths outside the checkout', () => {
   for (const target of ['broken%xx', '/README.md', '../README.md', '%2e%2e/README.md', 'file:///tmp/x']) {
     assert.equal(check('[Invalid](' + target + ')').length, 1, target);
