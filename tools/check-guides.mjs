@@ -19,7 +19,9 @@ function outsideFences(markdown) {
       if (closing && closing[1][0] === fence[0] && closing[1].length >= fence.length) fence = undefined;
       return false;
     }
-    const opening = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    // Backtick fence info cannot itself contain a backtick. A complete
+    // inline span at the start of a line still belongs to the page.
+    const opening = line.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/);
     if (opening) {
       fence = opening[1];
       return false;

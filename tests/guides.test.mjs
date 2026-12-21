@@ -66,6 +66,17 @@ test('resumes checking after CRLF fences and skips literal links in multi-tick s
   assert.deepEqual(check(lines.join('\r\n')), ['README.md — missing or non-local target gone.md']);
 });
 
+test('an inline backtick span at line start cannot hide the rest of the guide', () => {
+  const lines = [
+    '```literal [Example](ignored.md)```', '## Visible', '[Good](#visible)', '[Broken](missing.md)',
+    '  ````another````', '[Last](#absent)',
+  ];
+  assert.deepEqual(check(lines.join('\n')), [
+    'README.md — missing or non-local target missing.md',
+    'README.md — missing heading #absent',
+  ]);
+});
+
 test('rejects malformed escapes, absolute paths and paths outside the checkout', () => {
   for (const target of ['broken%xx', '/README.md', '../README.md', '%2e%2e/README.md', 'file:///tmp/x']) {
     assert.equal(check('[Invalid](' + target + ')').length, 1, target);
