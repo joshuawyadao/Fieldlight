@@ -1,11 +1,18 @@
 ## Change
 
-What will a photographer notice, and why is it useful?
+What changes for photographers or contributors? What could break and how would we recover?
 
 ## Verification
 
-- [ ] Ran `make check preview`
-- [ ] Checked relevant screen sizes and button paths, or explained why they do not apply
-- [ ] Reviewed the diff for keys, private data and generated files
+- [ ] Ran `make verify` on the proposed revision. List additional tests and any skips below.
+- [ ] Updated affected guides, status and decisions, or explained why they still apply.
+- [ ] Checked the diff for keys, locations, private data and generated files.
 
-List any device builds, simulator runs or field tests separately. Note anything still unverified.
+For watch changes, report 47 mm and 51 mm results separately. Distinguish builds, simulator tests and physical checks. Include the button sequence and expected result. Flag missing evidence or explain why it does not apply.
+
+## Before merge
+
+- [ ] CI Verify passed on the current revision and required manual checks are complete.
+- [ ] Independent review is complete, fixes were rechecked and discussions are resolved.
+
+Leave the merge decision to the maintainer.
