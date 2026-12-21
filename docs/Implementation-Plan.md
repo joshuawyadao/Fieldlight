@@ -1,18 +1,20 @@
 # Plan
 
-Keep Fieldlight’s offline checks and preview off Node 26 releases affected by the V8 JSON parser advisory.
+Give Fieldlight contributors a reproducible offline verification command and a map of the evidence still needed on a watch.
 
 ## Scope
-- In: Local Node 26 patch, Makefile prerequisites, offline tests and setup guidance.
-- Out: Watch behavior, Garmin builds, changes to CI’s Node 24 line and other projects’ runtime settings.
+- In: Contributor guidance, project status, architecture and decisions, documentation checks, preview validation and the existing CI job.
+- Out: Watch behavior, native builds, signing material, unrelated branches, repository settings and releases.
 
 ## Action items
-- [x] Confirm the affected range and the Node binary selected by Make.
-- [x] Install the patched 26.15.1 runtime through nvm without changing the default alias.
-- [x] Test vulnerable, fixed and unaffected versions plus Make’s explicit NODE override.
-- [x] Check the selected runtime before check and preview, including their use by ready.
-- [x] Update README.md and CONTRIBUTING.md with safe versions and recovery steps.
-- [ ] Run make check preview, verify both preview markers and confirm CI Verify in the PR.
+- [ ] Confirm the baseline and the files shared with work in progress.
+- [ ] Keep `make check preview` available and add `make verify` for all offline gates.
+- [ ] Test guide presence, broken links, missing sections, images and invalid paths with synthetic examples.
+- [ ] Reuse the same gates in CI Verify, including both preview markers.
+- [ ] Link design, decisions, status, recovery and device evidence from CONTRIBUTING.md and AGENTS.md.
+- [ ] Update the pull request template with the review and release checks.
+- [ ] Keep this checklist as Verification-Plan.md and leave the prior implementation record intact.
+- [ ] Run the offline suite, check the final diff for privacy and overlap, and rehearse compatibility separately.
 
 ## Open questions
 None.
