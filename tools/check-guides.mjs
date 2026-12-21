@@ -11,14 +11,45 @@ export const requiredGuides = [
   '.github/pull_request_template.md',
 ];
 
+function outsideFences(markdown) {
+  let fence;
+  return markdown.split(/\r?\n/).filter(line => {
+    if (fence) {
+      const closing = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+      if (closing && closing[1][0] === fence[0] && closing[1].length >= fence.length) fence = undefined;
+      return false;
+    }
+    // Backtick fence info cannot itself contain a backtick. A complete
+    // inline span at the start of a line still belongs to the page.
+    const opening = line.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/);
+    if (opening) {
+      fence = opening[1];
+      return false;
+    }
+    return true;
+  }).join('\n');
+}
+
+// Both ends of a code span must have the same number of backticks.
+const inlineCode = /(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)/g;
+
 function prose(markdown) {
-  return markdown.replace(/^`{3}.*?^`{3}\s*$/gms, '').replace(/`[^`\n]*`/g, '');
+  return outsideFences(markdown).replace(inlineCode, '');
 }
 
 function sections(markdown) {
-  const headings = prose(markdown).matchAll(/^#{1,6}[ \t]+(.+)$/gm);
-  return new Set(Array.from(headings, ([, title]) =>
-    title.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-')));
+  const headings = outsideFences(markdown).matchAll(/^ {0,3}#{1,6}[ \t]+(.+)$/gm);
+  const anchors = new Set();
+  for (const [, title] of headings) {
+    const heading = title.replace(/[ \t]+#+[ \t]*$/, '').replace(inlineCode, (_, ticks, code) =>
+      code.startsWith(' ') && code.endsWith(' ') ? code.slice(1, -1) : code);
+    const base = heading.trim().toLowerCase().replaceAll('`', '')
+      .replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
+    let slug = base;
+    for (let suffix = 1; anchors.has(slug); suffix++) slug = `${base}-${suffix}`;
+    anchors.add(slug);
+  }
+  return anchors;
 }
 
 function linkProblem(name, raw, files, anchors) {
