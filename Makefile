@@ -35,6 +35,14 @@ check-runner: check-sdk
 		exit 1; \
 	fi
 
+.PHONY: verify
+verify: check preview
+	@test -s build/Fieldlight.html
+	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
+	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
+	"$(NODE)" --test tests/guides.test.mjs
+	"$(NODE)" tools/check-guides.mjs
+
 # Generic compiler checks only. These files must never be sideloaded.
 smoke: check-key
 	mkdir -p build/generic
