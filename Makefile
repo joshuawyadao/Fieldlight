@@ -43,7 +43,7 @@ verify: check preview benchmark
 	@test -s build/Fieldlight.html
 	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
 	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
-	"$(NODE)" --test tests/guides.test.mjs
+	"$(NODE)" --test tests/guides.test.mjs tests/preview.test.mjs
 	"$(NODE)" tools/check-guides.mjs
 
 # Generic compiler checks only. These files must never be sideloaded.
