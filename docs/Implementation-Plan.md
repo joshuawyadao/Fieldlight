@@ -1,21 +1,20 @@
 # Plan
 
-Prepare Camera Mode PR #2 for review while the maintainer tests the unchanged watch build from `2ce6b2d`.
+Reproduce Camera Mode failures offline and protect both Solar install paths from skipped and failed builds while the maintainer tests the current watch app.
 
 ## Scope
-- In: Sync with main, repeatable Camera Mode timing and cleanup tests, simulator exit diagnosis, forecast and solar test coverage.
-- Out: Changes to watch behavior, signing setup or installation, a shared or foreground simulator, hardware claims, publishing a release or merging the PR.
+- In: Host fault injection, model-specific release staging and recovery, synthetic build tests and installation guidance on draft PR #2.
+- Out: Changes to watch code or behavior, existing local watch files, simulator sessions, hardware testing, installation and merging.
 
 ## Action items
-- [x] Check the clean camera branch, live PR head, current main and saved reports for both models.
-- [x] Merge `f955fee` into the camera branch and retain both earlier plan records.
-- [x] Test repeated Camera Mode turns, physical locks, timeout, timer failure and recovery on both sizes.
-- [x] Add host and native coverage in WeatherTests.mc and SolarTests.mc for duplicate hours, wind boundaries and polar events.
-- [x] Reproduce the SDK 9.3.1 result mismatch with both saved reports and the installed parser.
-- [x] Separate native test compilation from simulator use and diagnose full, failed and missing reports while keeping nonzero exits.
-- [x] Update README.md, docs/First-Test.md, docs/Status.md, docs/Decisions.md and docs/Architecture.md with coverage, verification limits and remaining manual checks.
-- [x] Run focused tests and make verify in the integrated checkout. Use isolated build output for make ready and both native test builds.
-- [x] Compare production inputs with the tested revision, review the combined diff and prepare the PR branch for CI Verify.
+- [x] Confirm the clean camera branch at `f199b9d`, the PR head, current main and existing build and host checks.
+- [ ] Have the test owner simulate graphics failures, failed saves, missing readings and dropped DOWN releases at both sizes in tests/offline.test.mjs.
+- [ ] Have the lead protect the release paths before checks and publish only fresh successful output for each model, preserving prior files for recovery.
+- [ ] Exercise skipped profiles, early failures, missing or partial output and independent successes with a temporary fake SDK.
+- [ ] Run focused host and build tests in the shared checkout, then inspect the combined diff and compare watch inputs.
+- [ ] Run make ready and both native test compiles in an isolated export and compare releases with the current manual builds.
+- [ ] Update README.md, docs/First-Test.md, docs/Status.md and docs/Decisions.md with copy rules, known failures and verification limits.
+- [ ] Run make verify, check the final diff and push the camera branch for CI Verify.
 
 ## Open questions
 - None
