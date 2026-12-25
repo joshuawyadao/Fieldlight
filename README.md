@@ -97,10 +97,12 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ## Checks
 
-- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, double-press entry, adaptive Camera Mode polling, cached drawing, stale readings, smoothing, timeout and DOWN press handling, and navigation at both round screen sizes. Separate tests cover profile detection and failed builds.
+- `make verify` runs the offline tests, builds and checks the preview and validates local documentation links.
+- `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, double-press entry, adaptive Camera Mode polling, cached drawing, stale readings, smoothing, timeout and DOWN press handling, and navigation at both round screen sizes. The repeated-turn checks measure simulated time and page repaints on both sizes. Other tests cover duplicate forecast hours, wind direction boundaries, partial polar twilight, profile detection and simulator reports.
 - `make ready` runs check, preview and smoke, then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. No profile produces an offline-only report. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.
-- With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch.
+- `make compile-test47` and `make compile-test51` build the native test programs without launching the simulator.
+- With the matching profile installed, run `make simulator`. Once it opens, run `make test47` then `make run47` for tests and interactive use, or use `make test51` and `make run51` for the larger watch. Record both the [test report and runner exit](docs/First-Test.md#reading-simulator-results).
 - Before relying on the app in the field, [repeat the UP hold on all three pages](docs/First-Test.md#up-button-check) on the watch. Also check text fit, compass alignment, GPS acquisition outdoors, time-zone transitions, cached weather and BACK. The simulator cannot verify how the physical watch delivers each button event.
 
 ## Development

@@ -15,6 +15,21 @@ The question for this test is whether you can spot the answer in one glance and 
 
 If the display or buttons fail in the simulator, record the model, screen, input and result. For a watch trial, follow the [sideload steps](../README.md#build-and-install) using only the matching release above.
 
+## Reading simulator results
+
+For a build without opening the simulator, use `make compile-test47` or `make compile-test51`. These commands only compile the test programs. Never sideload them.
+
+With the simulator open, `make test47` and `make test51` print the original output, then report the device, test result, expected count and `monkeydo` exit. Record both outcomes.
+
+| Report | Interpretation |
+| --- | --- |
+| `passed` and exit 0 | Every native test in the checkout appeared once as PASS and the totals matched. |
+| `passed` and exit 1 | The report passed and the command failed. Preserve both results and check the SDK version. |
+| `failed` | Inspect the first failed test or error before continuing. |
+| `missing` or `incomplete` | Check the simulator connection, test list and report format. A summary line alone cannot verify the suite. |
+
+The macOS Connect IQ SDK 9.3.1 runner prints the summary, then removes the equals signs before looking for fields such as `passed=`. This can leave its pass flag false. Replaying both saved 16-test reports reproduced the mismatch. A separate attempt exited 1 with no report at all. The [report checker](../tools/simulator-tests.mjs) keeps every nonzero runner exit and fails if the report cannot verify the current suite. See the [decision record](Decisions.md#report-simulator-results-and-runner-exits-separately).
+
 ## Camera Mode
 
 Check both Solar simulators first. On the 47 mm watch, the previous build kept text upright and turned more smoothly. The 15-second timeout worked. Wrist tracking and DOWN still felt slow. Check those two behaviors again on this build. An earlier build appeared to stop responding to buttons. The cause is unconfirmed. The timeout requires the app to keep processing events and cannot restart a stalled watch.
