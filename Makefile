@@ -8,7 +8,7 @@ COMPILER = JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" "$(SDK_HOME)/bin/monkeyc
 
 .PHONY: check preview smoke ready solar47 solar51 test47 test51 run47 run51 simulator check-sdk check-key check-runner
 check: check-node
-	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs
+	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs tests/simulator.test.mjs
 
 preview: check-node
 	"$(NODE)" tools/preview.mjs
@@ -70,7 +70,12 @@ run47 run51: check-key check-runner
 	$(COMPILER) -d fenix8solar$(@:run%=%)mm -o build/simulator/Demo$(@:run%=%).prg
 	"$(SDK_HOME)/bin/monkeydo" build/simulator/Demo$(@:run%=%).prg fenix8solar$(@:run%=%)mm
 
-test47 test51: check-key check-runner
+.PHONY: compile-test47 compile-test51
+compile-test47 compile-test51: check-key
 	mkdir -p build/tests
-	$(COMPILER) -d fenix8solar$(@:test%=%)mm -t -o build/tests/Test$(@:test%=%).prg
-	"$(SDK_HOME)/bin/monkeydo" build/tests/Test$(@:test%=%).prg fenix8solar$(@:test%=%)mm -t
+	$(COMPILER) -d fenix8solar$(@:compile-test%=%)mm -t -o build/tests/Test$(@:compile-test%=%).prg
+
+test47: compile-test47
+test51: compile-test51
+test47 test51: check-runner check-node
+	"$(NODE)" tools/simulator-tests.mjs "$(SDK_HOME)/bin/monkeydo" build/tests/Test$(@:test%=%).prg fenix8solar$(@:test%=%)mm
