@@ -25,7 +25,9 @@ If you do not have write access, fork the repository and use the same branch nam
 
 ## Offline verification
 
-Run `make verify` from the Git checkout. It runs `make check preview`, checks the generated app and guide markers, tests the guide checker and checks local links. The shorter `make check preview` still works in a source export.
+Run `make verify` from the Git checkout. It runs `make check preview benchmark`, checks the generated app and guide markers, exercises preview controls, tests the guide checker and checks local links. The shorter `make check preview` and `make benchmark` work in a source export.
+
+For a preview change, run `node --test tests/preview.test.mjs` and check the [scenarios](README.md#try-it) on both sizes. The automated tests use a simulated clock and drawing surface. Check actual text fit and pointer and keyboard input in a browser. For a benchmark failure, compare the affected scenario with the [recorded measurements](docs/Status.md#preview-and-benchmarks) before adjusting a limit.
 
 The checker reads working copies of tracked Markdown files. Stage new guides and screenshots by name before running it. It checks inline relative links, simple heading fragments and HTML screenshot paths. For headings that start with `#`, include inline code in the fragment. For example, `## Run make verify` links to `#run-make-verify` even when the command is formatted as code. Repeated headings use the next free suffix such as `-1` or `-2` on that page.
 

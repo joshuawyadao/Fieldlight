@@ -22,6 +22,12 @@ Location stays in memory. The view rejects fixes an hour old and limits actively
 
 Make the main answer legible at a glance on both 260 px and 280 px round faces. Keep text inside the bezel. Preserve the [button paths](../README.md#on-a-shoot), including BACK and short versus held UP. Use labels for missing or stale readings. Without heading, retain the numeric sun bearing and hide the relative dot.
 
+## Offline preview
+
+[The generator](../tools/preview.mjs) embeds the host adapter and [preview controls](../tools/preview.html) in one offline file. The size buttons and optional host selector share a display setting. A size change redraws the same view. A new scenario hides the old view, cancels its timers and starts with synthetic readings on the relevant page. The delayed wrist example feeds a sample into the batch handler once per second from the current poll. The silent example supplies neither motion source. Both use the watch code’s original unlock deadline.
+
+The [preview tests](../tests/preview.test.mjs) run the generated script with simulated input, time and canvas operations. The [benchmarks](../tests/benchmark.test.mjs) exercise the watch logic directly. They count bitmap draws separately from rendering the underlying page, excluding the first locked frame.
+
 ## Verification boundary
 
 The [host adapter](../tests/host.mjs) translates a subset of Monkey C and supplies simulated APIs. The [preview](../tools/preview.mjs) shares that adapter. JavaScript numbers and approximate fonts can mask device differences. The repeated-turn tests advance a simulated timer and count page paints. They cannot establish sensor delivery, real latency or power use. Check [status](Status.md) for evidence gaps and [decisions](Decisions.md) for the rationale.

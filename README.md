@@ -25,13 +25,26 @@ cd Fieldlight
 make check preview
 ```
 
-Open `build/Fieldlight.html` in a browser. The example uses San Francisco on December 12, 2026. It runs the watch’s solar math, button handlers and drawing code with simulated GPS, compass and weather data. Browser fonts approximate the watch.
+Open `build/Fieldlight.html` in a browser. Choose **47 mm** (260 px) or **51 mm** (280 px). Switch sizes at any time to compare the same page, guide card or camera angle. The preview runs the watch’s solar math, button handlers and drawing code with simulated inputs. Browser fonts approximate the watch.
+
+The default scene is San Francisco on December 12, 2026. **Scenario** starts a new example. **Reset** returns to the default time, heading, units and upright angle while keeping your display size.
+
+| Try a scenario | What to look for |
+| --- | --- |
+| Missing, stale, distant or undated weather | Look for **No forecast**, **OLD DATA**, **FAR SITE** or **VERIFY**. With a forecast available, press START to select an hour. Toggle **Use metric units** and check that the hour stays selected. |
+| Partial polar twilight | At 65° S on December 21, sunset has a time but blue hour shows dashes. Times use UTC. |
+| Delayed wrist readings | Press DOWN to unlock. The slider starts at 90°. Watch for the first one-second batch, then move the slider again. |
+| No wrist readings | Press DOWN. The display holds the saved angle and times out after 15 seconds. |
+
+### Try the controls
+
+Choose **Reset** for this walkthrough.
 
 Try **16:35** and aim at **165°** for side light from the right. Change the heading to **240°** for backlight. Press DOWN for the evening windows, START for tomorrow morning, then DOWN for weather.
 
-Tap **Guide · Hold UP** in the preview, or hold UP. Press DOWN for Walking portrait. START shows the light check, then the quick fix for motion blur. These are the same cards the watch uses.
+Choose **Guide** in the preview, or hold UP with a pointer or the Space key. Press DOWN for Walking portrait. START shows the light check, then the quick fix for motion blur. These are the same cards the watch uses.
 
-Double-press **START** on any page or guide card, or use the **Camera · Double-press START** shortcut. Press **DOWN** and set the wrist slider to 0° for upright text. Move it from 179° to 181°. The screen should turn just two degrees once it has settled. Move the slider again and press **DOWN** during the turn to freeze the angle on display. Unlock once more, move the slider and wait 15 seconds to see the saved angle return.
+Double-press **START** on any page or guide card, or choose **Camera**. Press **DOWN** and set the wrist slider to 0° for upright text. Move it from 179° to 181°. The screen should turn just two degrees once it has settled. Move the slider again and press **DOWN** during the turn to freeze the angle on display. Unlock once more, move the slider and wait 15 seconds to see the saved angle return.
 
 ## On a shoot
 
@@ -97,7 +110,8 @@ Settings are examples. Set shutter and aperture on the camera, use its meter and
 
 ## Checks
 
-- `make verify` runs the offline tests, builds and checks the preview and validates local documentation links.
+- `make verify` runs the offline tests and benchmarks, builds and tests the preview and validates local documentation links.
+- `make benchmark` runs the [Camera Mode benchmarks](tests/benchmark.test.mjs) alone. It reports simulated response and settling times, polls, draws, page paints and cleanup on both displays. See the [measured ranges and limits](docs/Status.md#preview-and-benchmarks).
 - `make check` runs offline tests. A small source adapter runs the Monkey C logic with JavaScript numbers and sample device APIs. It tests the NREL solar position example, weather updates and gaps, seasonal crossings, daylight saving changes, forecast selection, GPS lifecycle, all 18 guide cards, double-press entry, adaptive Camera Mode polling, cached drawing, stale readings, smoothing, timeout and DOWN press handling, and navigation at both round screen sizes. The repeated-turn checks measure simulated time and page repaints on both sizes. Other tests cover [injected Camera Mode failures](docs/Status.md#camera-mode-failure-simulations), duplicate forecast hours, wind direction boundaries, partial polar twilight, skipped and failed builds, and simulator reports.
 - `make ready` moves prior releases for both sizes to `build/recovery/` before running check, preview and smoke. It then looks for each Solar profile’s `compiler.json` under `~/Library/Application Support/Garmin/ConnectIQ/Devices`. Set `CIQ_DEVICES_DIR` to change the detection path only. The compiler must also know the device. If neither profile is installed, it reports **Offline only**. A compiler failure returns an error.
 - `make smoke` compiles both generic release and test sources. Missing device profiles produce manifest warnings even when these generic builds succeed.

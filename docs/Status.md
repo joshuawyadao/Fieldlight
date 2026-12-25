@@ -8,7 +8,7 @@ Maintained by the project maintainer · Reviewed December 25, 2026
 
 | Layer | How to check | What remains outside it |
 | --- | --- | --- |
-| Offline | Run `make verify` in the checkout. It tests the host adapter, simulated navigation and rendering, build helpers, preview markers and local documentation links. | Native compilation, Garmin’s time zone database and real sensors. |
+| Offline | Run `make verify` in the checkout. It tests the host adapter, simulated navigation and rendering, build helpers, preview scenarios, Camera Mode workloads and local documentation links. | Native compilation, Garmin’s time zone database and real sensors. |
 | Native | With the SDK and a private key, run `make ready`. Record the build result for each installed profile. | Only copy a release [published for your model](First-Test.md#on-the-mac) in this run. A missing profile can be skipped even on a successful exit. |
 | Simulator | Start `make simulator`, then use the [model-specific commands](First-Test.md#on-the-mac). Include the native [local time tests](../tests/LocalTimeTests.mc). | Physical button delivery, outdoor readability, GPS and compass accuracy. |
 
@@ -17,6 +17,22 @@ Maintained by the project maintainer · Reviewed December 25, 2026
 The host adapter exercised 18 of the 20 native cases, including the new weather and polar twilight examples. The two local clock cases require Garmin’s time zone database. The 20-test suite still needs a live run on each simulator. Earlier [16-test reports](First-Test.md#reading-simulator-results) cover the previous suite only.
 
 **Release verification.** At `00c4149`, `make ready compile-test47 compile-test51` passed in an isolated export. All 81 offline checks passed. Both Solar releases matched fresh `make solar47 solar51` builds of `2ce6b2d` byte for byte. Both native test programs compiled. The simulator and physical watches were outside this check.
+
+## Preview and benchmarks
+
+At `97975a4`, `make verify` passed 107 tests, including nine [preview checks](../tests/preview.test.mjs) and six [benchmark checks](../tests/benchmark.test.mjs). Chromium Headless Shell exercised all eight scenarios, 18 guide panels, pointer and keyboard input, button labels, the 179° to 181° crossing and reset on both Solar sizes. A simulated host also checked size selection and restoring a saved lock. Layout checks covered 320–1280 px windows. Watch inputs and existing release files were unchanged. This check used no Garmin simulator or hardware.
+
+`make benchmark` runs nine 15-second workloads on each size. A 90° guide turn used 156 polls and 16 bitmap draws. Locking after two seconds cut polling to 26 and added one draw for the lock status. Both cases painted the underlying page twice. Each size also completed 100 lock cycles, releasing the listener and timer on every lock and replacing the bitmap only on the ten returns to Camera Mode.
+
+A separate sweep starts a 500 ms turn at 20 different offsets per input path and size. Direct samples refresh every 100 ms. Batches arrive once per second. First movement is measured from the start of the turn. Settling starts at the end of the turn and ends when the angle stays within 0.1° of the target for the rest of the session.
+
+| Simulated input | First movement | Settling | Maximum allowed, first / settled |
+| --- | --- | --- | --- |
+| Direct | 50–100 ms | 150–200 ms | 150 / 250 ms |
+| Fast timer unavailable | 50–100 ms | 350–400 ms | 150 / 450 ms |
+| Stuck direct reading with batches | 150–1,100 ms | 650–1,300 ms | 1,200 / 1,350 ms |
+
+These are host measurements. They cannot establish physical latency, battery drain or native memory usage.
 
 ## Camera Mode failure simulations
 
