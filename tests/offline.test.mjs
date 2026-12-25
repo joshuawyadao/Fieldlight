@@ -1409,3 +1409,91 @@ test('cached pages refresh after GPS, time, START and an intervening size change
   view.onHide();
   assert.equal(view.camera.buffer, null);
 });
+
+for (const size of [260, 280]) {
+  test(size + 'px repeated wrist turns and physical locks reuse pixels and release each session', () => {
+    const {mock, keys, view, draw, frames, batch, FieldScreen} = unlockCamera(size);
+    const down = {getKey: () => 8};
+    const buffer = view.camera.buffer;
+    const originalDraw = FieldScreen.draw;
+    let paints = 0;
+    FieldScreen.draw = (...args) => { paints++; originalDraw(...args); };
+    for (const [x, y, target] of [[-1000, 0, Math.PI / 2],
+      [0, 1000, Math.PI], [1000, 0, -Math.PI / 2]]) {
+      const beforeMotion = paints;
+      const startedTurn = mock.millis;
+      mock.accel = [x, y, 0];
+      let polls = 0;
+      while (Math.cos(frames.at(-1) - target) < 0.999999 && polls < 12) {
+        pollWrist(mock);
+        draw();
+        polls++;
+      }
+      assert.ok(polls > 0 && polls <= 12, 'the turn settles within twelve polls');
+      assert.ok(mock.millis - startedTurn <= 500, 'the turn settles within 500 simulated ms');
+      assert.ok(Math.cos(frames.at(-1) - target) >= 0.999999);
+      assert.equal(paints, beforeMotion, 'motion transforms cached pixels');
+      assert.equal(view.camera.buffer, buffer, 'motion keeps one allocation');
+      const visible = frames.at(-1);
+      const oldPoll = mock.poll, oldBatch = mock.rotation;
+      keys.onKeyPressed(down);
+      assert.equal(draw(), 'Locked');
+      assert.equal(paints, beforeMotion + 1, 'the lock status repaints');
+      assert.equal(mock.cameraRadians, visible);
+      assert.equal(mock.poll, null);
+      assert.equal(mock.rotation, null);
+      keys.onKeyPressed(down);
+      assert.equal(draw(), 'Locked', 'a held button cannot start another unlock');
+      keys.onKeyReleased(down);
+      keys.onKeyPressed(down);
+      assert.equal(draw(), 'Unlocked');
+      assert.equal(paints, beforeMotion + 2, 'the unlock status repaints');
+      keys.onKeyReleased(down);
+      mock.accel = [0, -1000, 0];
+      oldBatch(batch([0], [-1000]));
+      oldPoll();
+      assert.equal(view.camera.angle, visible, 'old callbacks cannot steer the new session');
+      assert.ok(mock.poll);
+      assert.ok(mock.rotation);
+    }
+    const saved = mock.cameraRadians;
+    mock.millis = view.camera.session.started + 15000;
+    mock.poll();
+    assert.equal(draw(), 'Timed out');
+    assert.equal(mock.cameraRadians, saved);
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(view.camera.session, null);
+    view.onHide();
+    assert.equal(view.camera.buffer, null);
+  });
+
+  test(size + 'px recovers after a timer restart failure without keeping sensor callbacks', () => {
+    const {mock, keys, view, draw, frames} = unlockCamera(size);
+    const down = {getKey: () => 8};
+    const saved = frames.at(-1);
+    mock.schedulePoll = () => { throw new Error('timer unavailable'); };
+    mock.accel = [-1000, 0, 0];
+    pollWrist(mock);
+    assert.equal(draw(), 'No sensor');
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(view.camera.session, null);
+    assert.equal(mock.cameraRadians, 0.5);
+    assert.equal(frames.at(-1), saved);
+    mock.schedulePoll = null;
+    keys.onKeyPressed(down);
+    assert.equal(draw(), 'Unlocked');
+    keys.onKeyReleased(down);
+    pollWrist(mock, 10);
+    draw();
+    assert.ok(Math.cos(frames.at(-1) - Math.PI / 2) > 0.999999);
+    keys.onKeyPressed(down);
+    assert.equal(draw(), 'Locked');
+    assert.equal(mock.cameraRadians, frames.at(-1));
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    keys.onKeyReleased(down);
+    view.onHide();
+  });
+}
