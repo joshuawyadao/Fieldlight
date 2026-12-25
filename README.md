@@ -17,7 +17,7 @@ Fieldlight is an independent prototype. It builds for both Solar case sizes. Com
 
 ## Try it
 
-For the offline tests and interactive preview, install Node.js 20 or later and GNU Make. You can try the app without a Garmin account, SDK or signing key.
+For the offline tests and interactive preview, use GNU Make and a current Node.js 24 release to match CI. If you use Node 26, install 26.15.1 or later to include the [JSON parser security fix](https://github.com/advisories/GHSA-x786-6gw9-p85p). You can try the app without a Garmin account, SDK or signing key.
 
 ```sh
 git clone https://github.com/joshuawyadao/Fieldlight.git

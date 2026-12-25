@@ -7,11 +7,15 @@ NODE ?= $(if $(NVM_BIN),$(NVM_BIN)/node,node)
 COMPILER = JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" "$(SDK_HOME)/bin/monkeyc" -f monkey.jungle -y "$(KEY)" -l 1 -w
 
 .PHONY: check preview smoke ready solar47 solar51 test47 test51 run47 run51 simulator check-sdk check-key check-runner
-check:
+check: check-node
 	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs
 
-preview:
+preview: check-node
 	"$(NODE)" tools/preview.mjs
+
+.PHONY: check-node
+check-node:
+	@"$(NODE)" tools/check-node.mjs
 
 check-sdk:
 	@if [ -z "$(SDK_HOME)" ] || [ ! -x "$(SDK_HOME)/bin/monkeyc" ]; then \
@@ -30,6 +34,14 @@ check-runner: check-sdk
 		echo "Garmin simulator runner missing from SDK_HOME/bin/monkeydo." >&2; \
 		exit 1; \
 	fi
+
+.PHONY: verify
+verify: check preview
+	@test -s build/Fieldlight.html
+	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
+	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
+	"$(NODE)" --test tests/guides.test.mjs
+	"$(NODE)" tools/check-guides.mjs
 
 # Generic compiler checks only. These files must never be sideloaded.
 smoke: check-key

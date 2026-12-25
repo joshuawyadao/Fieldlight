@@ -28,10 +28,5 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Run the offline suite and generate the watch preview
-        run: make check preview
-      - name: Check the generated preview
-        run: |
-          test -s build/Fieldlight.html
-          grep -Fq 'function FieldlightApp(' build/Fieldlight.html
-          grep -Fq 'function FieldGuide(' build/Fieldlight.html
+      - name: Check the offline suite, generated preview and guides
+        run: make verify
