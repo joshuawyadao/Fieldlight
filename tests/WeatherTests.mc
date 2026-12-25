@@ -93,3 +93,45 @@ function weatherStaleBoundaryAndBadClockTest(logger) {
     Test.assert(!weather.isOld);
     return true;
 }
+
+(:test)
+function weatherForecastDeduplicatesFutureHoursTest(logger) {
+    var weather = new FieldWeather();
+    weather.applyData(10000, null,
+        [[14000, 40, 50, 1.0, 90], [10000, 0, 0, 0.0, 0],
+         [12000, 20, 30, 1.0, 180], [null, 0, 0, 0.0, 0],
+         [11000, 10, 20, 1.0, 270], [12000, 99, 99, 2.0, 0],
+         [9000, 0, 0, 0.0, 0], [13000, 30, 40, 1.0, 0],
+         [11000, 88, 88, 2.0, 0]], null, true);
+    Test.assertEqual(weather.hours.size(), 3);
+    Test.assertEqual(weather.hours[0][0], 11000);
+    Test.assertEqual(weather.hours[0][1], "10%");
+    Test.assertEqual(weather.hours[1][0], 12000);
+    Test.assertEqual(weather.hours[1][1], "20%");
+    Test.assertEqual(weather.hours[2][0], 13000);
+    Test.assertEqual(weather.indexForTime(10000), 0);
+    Test.assertEqual(weather.indexForTime(14000), 0);
+    Test.assertEqual(weather.indexForTime(12000), 2);
+    return true;
+}
+
+(:test)
+function weatherWindSectorAndPercentBoundariesTest(logger) {
+    var weather = new FieldWeather();
+    Test.assertEqual(weather.windText(1.0, -1, false), "N 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 360, false), "N 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 22, false), "N 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 23, false), "NE 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 67, false), "NE 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 68, false), "E 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 337, false), "NW 4 km/h");
+    Test.assertEqual(weather.windText(1.0, 338, false), "N 4 km/h");
+    Test.assertEqual(weather.windText(1.0, null, false), "4 km/h");
+    Test.assertEqual(weather.windText(-1.0, 90, false), "--");
+    Test.assertEqual(weather.percentText(0), "0%");
+    Test.assertEqual(weather.percentText(100), "100%");
+    Test.assertEqual(weather.percentText(-1), "--");
+    Test.assertEqual(weather.percentText(101), "--");
+    Test.assertEqual(weather.percentText(null), "--");
+    return true;
+}

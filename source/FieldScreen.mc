@@ -141,14 +141,14 @@ module FieldScreen {
         }
         var angle = v.heading == null ? null : Solar.wrap(az - v.heading);
         if (angle == null) { note = "True bearing"; }
-        dial(dc, angle);
+        if (!v.camera.active) { dial(dc, angle); }
         line(dc, 47, title, 1, tint);
         var bearing = degree(Math.round(az).toNumber() % 360) + " " + compassPoint(az);
         line(dc, 82, sunrise == null ? bearing : sunrise, 4, WHITE);
         line(dc, 114, sub, 2, MUTED);
         line(dc, 147, sunrise == null ? note : bearing, 3, WHITE);
         line(dc, 181, countdown(v.upcoming, v.now), 1, tint);
-        line(dc, 211, locationLabel(v), 0, v.failed || v.now - v.fixTime >= 1800 ? GOLD : MUTED);
+        line(dc, v.camera.active ? 206 : 211, locationLabel(v), 0, v.failed || v.now - v.fixTime >= 1800 ? GOLD : MUTED);
     }
 
     function span(first, last) {
@@ -184,7 +184,7 @@ module FieldScreen {
         line(dc, 130, label, 2, WHITE);
         line(dc, 165, am ? "GOLDEN HOUR" : "BLUE HOUR", 1, am ? GOLD : SKY);
         line(dc, 192, am ? gold : blue, 3, WHITE);
-        line(dc, 226, "START  Next", 0, MUTED);
+        if (!v.camera.active) { line(dc, 226, "START  Next", 0, MUTED); }
     }
 
     function conditions(dc, v as FieldView) {
@@ -211,11 +211,11 @@ module FieldScreen {
         line(dc, 106, "Cloud " + row[2], 2, WHITE);
         line(dc, 135, "Precip " + row[1], 2, SKY);
         line(dc, 164, "Wind " + row[3], 2, WHITE);
-        line(dc, 195, status, 0, warning ? GOLD : MUTED);
-        line(dc, 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
+        line(dc, v.camera.active ? 189 : 195, status, 0, warning ? GOLD : MUTED);
+        line(dc, v.camera.active ? 211 : 220, wx.distance, 0, wx.isRemote ? GOLD : MUTED);
     }
 
-    function guideCard(dc as Graphics.Dc, guide as FieldGuide) {
+    function guideCard(dc as Graphics.Dc, guide as FieldGuide, camera) {
         var panel = guide.panel;
         var color = panel == 0 ? GOLD : SKY;
         line(dc, 38, guide.TITLES[panel], 1, color);
@@ -223,6 +223,7 @@ module FieldScreen {
         line(dc, 110, guide.primary(), panel == 0 ? 4 : 3, color);
         line(dc, 146, guide.secondary(), 2, WHITE);
         line(dc, 185, "START  " + guide.ACTIONS[panel], 1, MUTED);
+        if (camera) { return; }
         var count = guide.CARDS.size();
         var mid = dc.getWidth() / 2;
         var y = mid * 1.67;
@@ -237,7 +238,7 @@ module FieldScreen {
         dc.setColor(WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         if (v.guide.active) {
-            guideCard(dc, v.guide);
+            guideCard(dc, v.guide, v.camera.active);
             return;
         }
         var here = v.coords;
@@ -253,11 +254,12 @@ module FieldScreen {
                 conditions(dc, v);
             }
         } else if (here == null) {
-            dial(dc, null);
+            if (!v.camera.active) { dial(dc, null); }
             line(dc, 59, v.page == 0 ? "FIELDLIGHT" : "LIGHT TIMES", 1, GOLD);
             line(dc, 103, v.seeking != null ? "Finding GPS" :
                 (v.failed ? "No GPS fix" : "Location needed"), 3, WHITE);
             line(dc, 141, v.seeking != null ? "START  Cancel" : "START  Get GPS", 2, SKY);
+            if (v.camera.active) { return; }
             line(dc, 178, v.page == 0 ? "UP  Weather" : "DOWN  Weather", 1, MUTED);
             line(dc, 209, "Hold UP  Guide", 0, GOLD);
         } else if (v.page == 0) {

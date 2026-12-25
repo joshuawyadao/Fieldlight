@@ -1,37 +1,133 @@
-<div id="fieldlight-fenix">
-  <div class="fl-stage viz-dotted-background">
-    <div class="fl-watch" role="group" aria-label="Fieldlight, fēnix 8 Solar button preview">
-      <div class="fl-bezel">
-        <div class="fl-inner">
-          <canvas role="img" width="520" height="520" aria-label="Sun compass"></canvas>
-        </div>
-        <span class="fl-screw"></span><span class="fl-screw"></span>
-        <span class="fl-screw"></span><span class="fl-screw"></span>
-      </div>
-      <button type="button" data-action="up" aria-label="Up, previous page">UP</button>
-      <button type="button" data-action="down" aria-label="Down, next page">DOWN</button>
-      <button type="button" data-action="start" aria-label="Start, refresh GPS">START</button>
-      <button type="button" data-action="back" aria-label="Back">BACK</button>
+<div id="fieldlight-fenix" aria-label="Fieldlight preview">
+  <div class="fl-header">
+    <div class="fl-brand">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+        <circle cx="20" cy="16" r="9" fill="#ed9528"/>
+        <path d="M3 27 14 16l9 9 6-6 8 8M6 32h28" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <div><strong>Fieldlight</strong><div class="fl-caption">fēnix 8 Solar preview</div></div>
+    </div>
+    <div class="fl-sizes" role="group" aria-label="Solar display">
+      <button type="button" data-size="47 mm" aria-pressed="true">47 mm</button>
+      <button type="button" data-size="51 mm" aria-pressed="false">51 mm</button>
     </div>
   </div>
-  <div class="fl-shortcuts">
-    <button type="button" class="btn" data-action="menu">Guide · Hold UP</button>
-    <div class="fl-summary" aria-live="polite"></div>
+  <div class="fl-body">
+    <div class="fl-settings">
+      <div class="fl-pair">
+        <label for="fl-scenario">Scenario</label>
+        <button type="button" id="fl-reset" aria-label="Reset preview">
+          <svg width="15" height="15" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <path d="M3 9a7 7 0 1 1 1 5M3 3v6h6"/>
+          </svg>Reset
+        </button>
+      </div>
+      <select id="fl-scenario">
+        <option value="normal">Normal conditions</option>
+        <optgroup label="Weather">
+          <option value="missing">Missing weather</option>
+          <option value="old">Stale weather</option>
+          <option value="distant">Distant weather station</option>
+          <option value="unknown">Unknown observation time</option>
+        </optgroup>
+        <optgroup label="Light">
+          <option value="polar">Partial polar twilight</option>
+        </optgroup>
+        <optgroup label="Camera Mode">
+          <option value="delayed">Delayed wrist readings</option>
+          <option value="silent">No wrist readings</option>
+        </optgroup>
+      </select>
+      <div class="fl-caption" id="fl-location"></div>
+    </div>
+    <div class="fl-face">
+      <div class="fl-stage">
+        <div class="fl-watch" role="group" aria-label="Fieldlight, fēnix 8 Solar button preview">
+          <div class="fl-bezel">
+            <div class="fl-inner">
+              <canvas role="img" width="520" height="520" aria-label="Sun compass"></canvas>
+            </div>
+            <span class="fl-screw"></span><span class="fl-screw"></span>
+            <span class="fl-screw"></span><span class="fl-screw"></span>
+          </div>
+          <button type="button" data-action="up" aria-label="Up, previous page">UP</button>
+          <button type="button" data-action="down" aria-label="Down, next page">DOWN</button>
+          <button type="button" data-action="start" aria-label="Start, refresh GPS">START</button>
+          <button type="button" data-action="back" aria-label="Back">BACK</button>
+        </div>
+      </div>
+      <div class="fl-summary" aria-live="polite"></div>
+    </div>
+    <div class="fl-controls">
+      <label class="form-label"><span class="fl-pair">Time of day <output for="fl-time"></output></span>
+        <input id="fl-time" type="range" class="form-range" min="0" max="1439" value="995">
+      </label>
+      <label class="form-label"><span class="fl-pair">Camera heading <output for="fl-aim"></output></span>
+        <input id="fl-aim" type="range" class="form-range" min="0" max="359" value="165">
+      </label>
+      <label class="fl-units" hidden>
+        <input id="fl-metric" type="checkbox">Use metric units
+      </label>
+      <label class="form-label fl-wrist" hidden><span class="fl-pair">Wrist angle <output for="fl-wrist">0°</output></span>
+        <input id="fl-wrist" type="range" class="form-range" min="0" max="359" value="0" aria-label="Simulated wrist angle">
+      </label>
+      <div class="fl-caption" id="fl-hint" hidden></div>
+    </div>
+    <div class="fl-shortcuts">
+      <button type="button" class="btn" data-action="menu"><span>Guide</span><span>Hold UP</span></button>
+      <button type="button" class="btn" data-action="camera"><span>Camera</span><span>Double-press START</span></button>
+    </div>
   </div>
-  <div class="fl-controls">
-    <label class="form-label"><span class="fl-pair">Time of day <output class="tabular-nums" for="fl-time"></output></span>
-      <input id="fl-time" type="range" class="form-range" min="0" max="1439" value="995">
-    </label>
-    <label class="form-label"><span class="fl-pair">Camera heading <output class="tabular-nums" for="fl-aim"></output></span>
-      <input id="fl-aim" type="range" class="form-range" min="0" max="359" value="165">
-    </label>
-  </div>
-  <div class="fl-caption text-muted text-small">San Francisco · Dec 12, 2026 · Simulated GPS and weather</div>
 </div>
 <style>
-#fieldlight-fenix { container-type:inline-size; display:grid; gap:14px }
-#fieldlight-fenix .fl-stage { display:grid; place-items:center; padding-block:18px; overflow:visible }
-#fieldlight-fenix .fl-watch { position:relative; width:min(338px, calc(100cqw - 124px)); aspect-ratio:1; isolation:isolate;
+#fieldlight-fenix {
+  --fl-ink:light-dark(#203b33,#e5eee7); --fl-muted:light-dark(#51665e,#b4c2ba);
+  --fl-line:light-dark(#cdd6ce,#45534d); --fl-panel:light-dark(#fffefa,#202824);
+  --fl-accent:light-dark(#245643,#a7d8be); --fl-tint:light-dark(#e8eee6,#2b3731);
+  color:var(--fl-ink); font:500 15px/1.4 system-ui,sans-serif; container-type:inline-size;
+}
+#fieldlight-fenix * {box-sizing:border-box}
+#fieldlight-fenix [hidden] {display:none !important}
+#fieldlight-fenix :is(button,select,input) {cursor:pointer; font:inherit; color:inherit; accent-color:var(--fl-accent)}
+#fieldlight-fenix :is(button,select) {border:1px solid var(--fl-line); background:var(--fl-panel); border-radius:10px; min-height:44px}
+#fieldlight-fenix :focus-visible {outline:3px solid var(--fl-accent); outline-offset:3px}
+#fieldlight-fenix button:disabled {opacity:.48; cursor:default}
+#fieldlight-fenix .fl-header, #fieldlight-fenix .fl-brand, #fieldlight-fenix .fl-pair {
+  display:flex; align-items:center; justify-content:space-between; gap:10px
+}
+#fieldlight-fenix .fl-header {margin-bottom:20px}
+#fieldlight-fenix .fl-brand strong {font-size:24px; letter-spacing:-.04em; line-height:1.1}
+#fieldlight-fenix .fl-caption {font-size:13px; font-weight:400; color:var(--fl-muted)}
+#fieldlight-fenix .fl-sizes {display:flex; background:var(--fl-tint); border-radius:12px; padding:3px}
+#fieldlight-fenix .fl-sizes button {font-size:14px; font-weight:600; padding:0 15px; background:none; border:none}
+#fieldlight-fenix .fl-sizes button[aria-pressed=true] {background:var(--fl-accent); color:var(--fl-panel)}
+#fieldlight-fenix .fl-body {
+  display:grid; grid-template-columns:minmax(0,1.55fr) minmax(294px,1fr);
+  grid-template-areas:"face settings" "face controls" "face shortcuts";
+  grid-template-rows:auto 1fr auto; gap:22px 32px; background:var(--fl-panel);
+  border:1px solid var(--fl-line); border-radius:22px; padding:16px 30px 16px 16px;
+}
+#fieldlight-fenix .fl-settings {grid-area:settings; padding-top:6px}
+#fieldlight-fenix #fl-reset {background:none; color:var(--fl-accent); display:flex; align-items:center;
+  gap:5px; padding:0 3px; border:none; font-size:14px}
+#fieldlight-fenix #fl-reset:hover {text-decoration:underline}
+#fieldlight-fenix #fl-scenario {width:100%; padding:0 10px}
+#fieldlight-fenix #fl-location {margin-top:9px}
+#fieldlight-fenix .fl-face {grid-area:face; display:grid; grid-template-rows:1fr auto; border-radius:14px;
+  background:radial-gradient(circle,#83928a33 1px,transparent 1px) 0 0/15px 15px,var(--fl-tint)}
+#fieldlight-fenix .fl-summary {padding:12px; background:var(--fl-tint); border-radius:0 0 14px 14px; font-size:14px; text-align:center}
+#fieldlight-fenix .fl-stage {display:grid; grid-template-columns:100%; place-items:center; padding:36px 0 20px}
+#fieldlight-fenix .fl-controls {grid-area:controls; display:grid; gap:16px; align-content:start; border-top:1px solid var(--fl-line); padding-top:20px}
+#fieldlight-fenix .form-label {display:grid; gap:5px}
+#fieldlight-fenix .form-range {width:100%; min-height:28px; margin:0}
+#fieldlight-fenix output {font-variant-numeric:tabular-nums; color:var(--fl-accent); font-weight:650}
+#fieldlight-fenix .fl-units {display:flex; align-items:center; gap:9px; min-height:40px; cursor:pointer}
+#fieldlight-fenix #fl-metric {width:18px; height:18px; margin:0}
+#fieldlight-fenix .fl-shortcuts {grid-area:shortcuts; display:grid; align-content:end; gap:9px; padding-bottom:12px}
+#fieldlight-fenix .fl-shortcuts button {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 13px; font-weight:600}
+#fieldlight-fenix .fl-shortcuts button:hover, #fieldlight-fenix #fl-scenario:hover {border-color:var(--fl-accent)}
+#fieldlight-fenix .fl-shortcuts span + span {font-weight:450; font-size:13px; color:var(--fl-muted)}
+#fieldlight-fenix .fl-watch { position:relative; width:min(var(--fl-width,338px), calc(100% - 124px)); aspect-ratio:1; isolation:isolate;
   --fl-label:light-dark(#282e2d,#f3f3eb); --fl-surface:light-dark(#f3f4f0,#303131);
   --fl-metal:light-dark(#7e817d,#92938f); --fl-edge:light-dark(#343636,#484a49); }
 #fieldlight-fenix .fl-bezel, #fieldlight-fenix .fl-inner {
@@ -67,19 +163,25 @@
   background:linear-gradient(90deg,#9c4909,#ff922e,#f2b551);border-color:#844308}
 #fieldlight-fenix [data-action=back] {left:93%; top:calc(77% - 22px)}
 #fieldlight-fenix [data-action=back]::before {left:0; transform:rotate(32deg)}
-#fieldlight-fenix .fl-summary, #fieldlight-fenix .fl-caption {text-align:center}
-#fieldlight-fenix .fl-shortcuts {display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap}
-#fieldlight-fenix .fl-watch button[data-action=up] {touch-action:manipulation; user-select:none; -webkit-touch-callout:none}
-#fieldlight-fenix .fl-controls[hidden] {display:none}
-#fieldlight-fenix .fl-controls {display:grid; grid-template-columns:1fr 1fr; gap:12px 32px; width:min(100%,540px); margin-inline:auto}
-#fieldlight-fenix .fl-pair {display:flex; justify-content:space-between}
-@container (width < 480px) {
-  #fieldlight-fenix .fl-controls {grid-template-columns:1fr}
-  #fieldlight-fenix .fl-watch {width:min(calc(100cqw - 110px),306px)}
-  #fieldlight-fenix .fl-watch button {padding:0 14px; font-size:11px;letter-spacing:0}
+#fieldlight-fenix .fl-watch[data-display="51 mm"] {--fl-width:364px}
+#fieldlight-fenix .fl-watch button {touch-action:manipulation; user-select:none; -webkit-touch-callout:none}
+@container (width < 840px) {
+  #fieldlight-fenix .fl-body {grid-template-areas:"settings" "face" "controls" "shortcuts"; grid-template-columns:100%;
+    grid-template-rows:auto; padding:0 14px 14px; gap:14px}
+  #fieldlight-fenix .fl-header {margin-bottom:12px}
+  #fieldlight-fenix .fl-settings, #fieldlight-fenix .fl-shortcuts {padding:0}
+  #fieldlight-fenix .fl-controls {border:0; padding-top:0; gap:9px}
+  #fieldlight-fenix .fl-stage {padding:18px 0 8px}
 }
-@container (width < 372px) {
-  #fieldlight-fenix .fl-watch {width:min(100cqw,310px); margin-bottom:58px}
+@container (width < 500px) {
+  #fieldlight-fenix .fl-brand svg {display:none}
+  #fieldlight-fenix .fl-brand strong {font-size:21px}
+  #fieldlight-fenix .fl-sizes button {font-size:13px; padding:0 10px}
+  #fieldlight-fenix .fl-watch button {padding:0 13px; font-size:11px; letter-spacing:0}
+  #fieldlight-fenix .fl-watch {width:calc(100% - 106px)}
+}
+@container (width < 408px) {
+  #fieldlight-fenix .fl-watch {width:min(calc(100% - 18px),286px); margin-bottom:58px}
   #fieldlight-fenix .fl-watch button {top:calc(100% + 10px); bottom:auto; right:auto;
     width:23%; border-radius:10px; padding:0; font-size:12px; background:var(--fl-surface);
     border:1px solid var(--fl-metal)}
@@ -96,77 +198,210 @@
   const root = document.getElementById('fieldlight-fenix');
   const get = key => root.querySelector(key);
   const canvas = get('canvas'), ctx = canvas.getContext('2d');
-  const time = get('#fl-time'), aim = get('#fl-aim');
+  const time = get('#fl-time'), aim = get('#fl-aim'), wrist = get('#fl-wrist');
   const summary = get('.fl-summary');
   const menu = get('[data-action=menu]');
   const up = get('[data-action=up]');
-  const base = Date.UTC(2026,11,12,8) / 1000;
+  const scenario = get('#fl-scenario'), metric = get('#fl-metric');
+  const cameraButton = get('[data-action=camera]');
+  const sizes = root.querySelectorAll('button[data-size]');
+  let lastSaved = null;
+  System.getDeviceSettings = () => ({distanceUnits:metric.checked ? 0 : System.UNIT_STATUTE});
   const controls = {size:'47 mm'};
   let view, buttons, closed = false;
   let spoken = [];
-  const dc = {
-    getWidth() {return canvas.width / 2;},
-    getFontHeight(font) {return font * 1.14;},
-    setColor(ink) {ctx.strokeStyle=ctx.fillStyle='#'+ink.toString(16).padStart(6,'0');},
-    clear() {ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,280,280);ctx.restore();},
-    setPenWidth(n) {ctx.lineWidth=n;},
-    drawLine(x,y,u,v) {ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();},
-    fillCircle(x,y,r) {ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();},
-    font(n) {ctx.font=(n>=23?'700 ':'550 ')+n+'px -apple-system, BlinkMacSystemFont, Arial, sans-serif';},
-    getTextWidthInPixels(text,n) {this.font(n);return ctx.measureText(text).width;},
-    drawText(x,y,n,text) {
-      this.font(n);ctx.textBaseline='middle';ctx.textAlign='center';
-      ctx.fillText(text,x,y+this.getFontHeight(n)/2);spoken.push(text);
-    }
+  function makeDc(surface, labels) {
+    const pen=surface.getContext('2d');
+    return {
+      getWidth() {return surface.width / 2;},
+      getHeight() {return surface.height / 2;},
+      getFontHeight(font) {return font * 1.14;},
+      setColor(ink) {pen.strokeStyle=pen.fillStyle='#'+ink.toString(16).padStart(6,'0');},
+      clear() {pen.save();pen.fillStyle='#000';pen.fillRect(0,0,this.getWidth(),this.getHeight());pen.restore();
+        if(labels) labels.length=0;},
+      setPenWidth(n) {pen.lineWidth=n;},
+      drawLine(x,y,u,v) {pen.beginPath();pen.moveTo(x,y);pen.lineTo(u,v);pen.stroke();},
+      fillCircle(x,y,r) {pen.beginPath();pen.arc(x,y,r,0,2*Math.PI);pen.fill();},
+      font(n) {pen.font=(n>=23?'700 ':'550 ')+n+'px -apple-system, BlinkMacSystemFont, Arial, sans-serif';},
+      getTextWidthInPixels(label,n) {this.font(n);return pen.measureText(label).width;},
+      drawText(x,y,n,label) {
+        this.font(n);pen.textBaseline='middle';pen.textAlign='center';
+        pen.fillText(label,x,y+this.getFontHeight(n)/2);(labels || spoken).push(label);
+      },
+      drawBitmap2(x,y,bitmap,options) {
+        pen.save();
+        pen.translate(this.getWidth()/2,this.getHeight()/2);
+        pen.rotate(options?.transform?.angle || 0);
+        pen.drawImage(bitmap.canvas,x-this.getWidth()/2,y-this.getHeight()/2,
+          bitmap.canvas.width/2,bitmap.canvas.height/2);
+        pen.restore();
+        spoken=bitmap.labels;
+      }
+    };
+  }
+  mock.createBuffer=(width,height)=>{
+    const surface=document.createElement('canvas');
+    surface.width=width*2;surface.height=height*2;
+    const labels=[];
+    const buffer=makeDc(surface,labels);surface.getContext('2d').scale(2,2);
+    return {getDc:()=>buffer,canvas:surface,labels};
   };
+  const dc=makeDc(canvas);
+  System.getTimer=()=>Math.floor(performance.now());
+  function finishStart() {
+    if(mock.gps) mock.gps(sampleFix(mock.epoch));
+    paint();save();
+  }
+  mock.scheduleSingleStart=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const timeout=setTimeout(()=>{
+      if(!active || closed || owner!==view) return;
+      active=false;
+      callback();
+      if(owner===view && !closed) finishStart();
+    },delayMs);
+    return ()=>{active=false;clearTimeout(timeout);};
+  };
+  mock.schedulePoll=(callback,delayMs)=>{
+    const owner=view;
+    let active=true;
+    const since = owner.camera.session.started;
+    let nextBatch = since + 1000 * (Math.floor((System.getTimer() - since) / 1000) + 1);
+    const interval=setInterval(()=>{
+      if(!active || closed || view!==owner || !owner.camera?.active || !owner.camera.unlocked) return;
+      const radians = Number(wrist.value)*Math.PI/180;
+      const x = -1000*Math.sin(radians), y = -1000*Math.cos(radians);
+      const delayed = scenario.value === 'delayed';
+      mock.accel = delayed || scenario.value === 'silent' ? null : [x,y,0];
+      const before = owner.camera.angle;
+      const beforeStatus = owner.camera.status();
+      callback();
+      // Drive the real batch handler from the owned poll. No separate timer
+      // can outlive a lock, a reset or a replacement view.
+      if (delayed && mock.rotation && System.getTimer() >= nextBatch) {
+        nextBatch += 1000;
+        mock.rotation({accelerometerData:{x:[x], y:[y]}});
+      }
+      // A timeout can stop this interval inside callback without changing the
+      // angle. Draw its status before the interval goes away.
+      if (view !== owner || closed || !owner.camera.active) return;
+      if (owner.camera.status() !== beforeStatus) paint();
+      else if (owner.camera.angle !== before) owner.onUpdate(dc);
+    },delayMs);
+    return ()=>{active=false;clearInterval(interval);};
+  };
+  function sampleFix(at) {
+    return scenario.value === 'polar' ? fix(-65, 15, at, 'UTC')
+      : fix(37.7749, -122.4194, at, 'America/Los_Angeles');
+  }
   function sample() {
-    mock.offset=-28800;
-    mock.epoch=base+Number(time.value)*60;
-    mock.position=fix(37.7749,-122.4194,mock.epoch-120,'America/Los_Angeles');
-    mock.current={condition:1,observationTime:new Time.Moment(mock.epoch-540),
-      observationLocationPosition:fix(37.796,-122.394,mock.epoch).position,
-      cloudCover:35,precipitationChance:10,windSpeed:3.6,windBearing:315};
-    mock.hours=[10,20,45].map((precipitationChance,i)=>({
+    const polar = scenario.value === 'polar';
+    const midnight = polar ? Date.UTC(2026, 11, 21) : Date.UTC(2026, 11, 12, 8);
+    mock.offset = polar ? 0 : -28800;
+    mock.epoch = midnight / 1000 + Number(time.value) * 60;
+    mock.position = sampleFix(mock.epoch - 120);
+    get('#fl-location').textContent = polar ? '65° S, 15° E · Dec 21, 2026 · UTC · Simulated'
+      : 'San Francisco · Dec 12, 2026 · Simulated';
+    if (scenario.value === 'missing') {
+      mock.current = null;
+      mock.hours = [];
+      return;
+    }
+    const age = scenario.value === 'old' ? 7200 : 540;
+    const station = polar ? [-65.02, 15] : scenario.value === 'distant' ? [38.4, -122.4] : [37.796, -122.394];
+    mock.current = {condition:1,
+      observationTime:scenario.value === 'unknown' ? null : new Time.Moment(mock.epoch - age),
+      observationLocationPosition:fix(...station, mock.epoch).position,
+      cloudCover:35, precipitationChance:10, windSpeed:3.6, windBearing:315};
+    mock.hours = [10,20,45].map((precipitationChance,i) => ({
       forecastTime:new Time.Moment((Math.floor(mock.epoch/3600)+1+i)*3600),
-      precipitationChance,cloudCover:[40,55,70][i],windSpeed:3+i,windBearing:270
+      precipitationChance, cloudCover:[40,55,70][i], windSpeed:3+i, windBearing:270
     }));
   }
+  function startAction() {
+    if (view.guide.active) return view.guide.ACTIONS[view.guide.panel];
+    if (view.page === 1) return 'next light window';
+    if (view.page === 0) return view.seeking == null ? 'refresh GPS' : 'cancel GPS';
+    if (!view.weather.hours.length) return 'no forecast available';
+    return view.forecastIndex === view.weather.hours.length ? 'current weather' : 'next forecast hour';
+  }
   function paint() {
-    const size=controls.size==='51 mm'?280:260;
-    canvas.width=canvas.height=size*2;
-    ctx.scale(2,2); spoken=[];
-    const degrees=Number(aim.value);
-    get('[for=fl-time]').value=FieldScreen.clock(FieldScreen.localInfo(mock.epoch,view.location));
-    get('[for=fl-aim]').value=degrees+'° '+FieldScreen.compassPoint(degrees);
-    const guide = view.guide;
-    get('.fl-controls').hidden = closed || guide.active;
-    menu.hidden = closed;
-    menu.textContent = guide.active ? 'Close guide' : 'Guide · Hold UP';
-    up.setAttribute('aria-label',guide.active?'Up, previous situation':'Up, previous page. Hold for guide');
-    get('[data-action=down]').setAttribute('aria-label',guide.active?'Down, next situation':'Down, next page');
+    const size = controls.size === '51 mm' ? 280 : 260;
+    for (const button of sizes) button.setAttribute('aria-pressed', String(button.dataset.size === controls.size));
+    get('.fl-watch').dataset.display = controls.size;
+    // Preserve the current page and tracking session when switching display size.
+    if (canvas.width !== size * 2) canvas.width = canvas.height = size * 2;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    spoken = [];
+    const degrees = Number(aim.value);
+    get('[for=fl-time]').value = FieldScreen.clock(FieldScreen.localInfo(mock.epoch,view.location));
+    get('[for=fl-aim]').value = degrees + '° ' + FieldScreen.compassPoint(degrees);
+    const guide = view.guide, camera = view.camera.active;
+    const weather = view.page === 2;
+    get('.fl-controls').hidden = closed || (guide.active && !camera);
+    time.parentElement.hidden = camera;
+    aim.parentElement.hidden = camera || weather;
+    get('.fl-units').hidden = camera || !weather || scenario.value === 'missing';
+    menu.hidden = closed || camera;
+    cameraButton.hidden = closed;
+    cameraButton.querySelector('span').textContent = camera ? 'Leave Camera Mode' : 'Camera';
+    cameraButton.querySelector('span + span').textContent = camera ? 'BACK' : 'Double-press START';
+    get('.fl-wrist').hidden = closed || !camera;
+    get('[for=fl-wrist]').value = wrist.value + '°';
+    const hint = get('#fl-hint');
+    hint.textContent = '';
+    if (camera && scenario.value === 'delayed') {
+      hint.textContent = 'Wrist readings arrive in one-second batches while unlocked.';
+    } else if (camera && scenario.value === 'silent') {
+      hint.textContent = 'No wrist data arrives. After 15 seconds unlocked, the saved angle returns.';
+    } else if (!camera && view.page === 1 && scenario.value === 'polar') {
+      hint.textContent = 'The sun sets here but never reaches blue hour. Dashes mark missing crossings.';
+    }
+    hint.hidden = !hint.textContent;
+    menu.querySelector('span').textContent = guide.active ? 'Close guide' : 'Guide';
+    up.setAttribute('aria-label', camera ? 'Up, unavailable in Camera Mode'
+      : guide.active ? 'Up, previous situation. Hold to close guide' : 'Up, previous page. Hold for guide');
+    down.setAttribute('aria-label', camera ? (view.camera.unlocked ? 'Down, lock angle' : 'Down, unlock angle')
+      : guide.active ? 'Down, next situation' : 'Down, next page');
+    const back = camera ? 'leave Camera Mode' : guide.active ? (guide.panel ? 'guide settings' : 'close guide')
+      : view.page ? 'return to Light' : 'close Fieldlight';
+    get('[data-action=back]').setAttribute('aria-label', 'Back, ' + back);
+    start.setAttribute('aria-label', closed ? 'Start, open Fieldlight' : 'Start, ' + startAction());
+    let message;
     if (closed) {
-      dc.clear();FieldScreen.line(dc,106,'FIELDLIGHT',2,FieldScreen.GOLD);
+      dc.clear();
+      FieldScreen.line(dc,106,'FIELDLIGHT',2,FieldScreen.GOLD);
       FieldScreen.line(dc,150,'START  Open',2,FieldScreen.WHITE);
-      summary.textContent='App closed';
+      message = 'App closed · START to open';
     } else {
       if (mock.sensor) mock.sensor({heading:degrees*Solar.RAD});
       view.onUpdate(dc);
-      summary.textContent=guide.active?'UP / DOWN change the situation':['Light  ·  START refreshes GPS',
-        'Timing  ·  START cycles dawn and dusk',
-        'Weather  ·  START shows the next hour'][view.page];
+      if (camera) {
+        message = 'Camera · ' + view.camera.status() + (view.camera.unlocked ? ' · DOWN to lock' : ' · DOWN to unlock');
+      } else if (guide.active) {
+        message = 'Guide · UP / DOWN change the situation';
+      } else {
+        message = ['Light · START refreshes GPS', 'Timing · START cycles dawn and dusk',
+          view.weather.hours.length ? 'Weather · START for ' + startAction() : 'Weather · No forecast'][view.page];
+      }
     }
+    if (summary.textContent !== message) summary.textContent = message;
     canvas.setAttribute('aria-label',spoken.join(', '));
-    const startLabel=guide.active?'Start, '+guide.ACTIONS[guide.panel]:summary.textContent;
-    get('[data-action=start]').setAttribute('aria-label',closed?'Open Fieldlight':startLabel);
-    for (const button of root.querySelectorAll('button')) {
-      button.disabled=closed && button.dataset.action!=='start';
+    for (const button of root.querySelectorAll('button[data-action]')) {
+      button.disabled = closed && button !== start;
     }
+    up.disabled = closed || camera;
   }
-  function openPage(page=0,detail=0,scene=0,restoring=false) {
+  function openPage(page=0,detail,scene=0,restoring=false) {
     // The time slider rebuilds the sample feed. Preserve the chosen instant
     // across that rebuild. Saved snapshots already include their original time.
     const selected = view?.weather.hours[view.forecastIndex-1]?.[0];
+    const wasCamera = view?.camera?.active;
+    cancelHold();
+    consumed = startPressed = downPressed = false;
     if (view) view.onHide();
+    mock.accel = null;
     closed=false;sample();
     [view,buttons]=new FieldlightApp().getInitialView();
     view.onShow();
@@ -186,18 +421,30 @@
     if(page===2 && Number.isInteger(detail) && detail>0 && detail<=view.weather.hours.length) {
       for(let i=0;i<detail;i++) buttons.onSelect();
     }
+    if (!restoring && wasCamera) view.enterCamera();
     paint();
   }
   function save() {
-    const state={time:Number(time.value),heading:Number(aim.value),page:view.page,
+    const state={size:controls.size, scenario:scenario.value, metric:metric.checked,
+      savedAngle:mock.cameraRadians ?? 0, time:Number(time.value),heading:Number(aim.value),page:view.page,
       index:view.page===1?view.windowIndex:view.forecastIndex,closed,
-      guide:view.guide.active,scene:view.guide.scene,panel:view.guide.panel};
-    window.openai?.setWidgetState?.({modelContent:null, privateContent:state}).catch(()=>{});
+      guide:view.guide.active,scene:view.guide.scene,panel:view.guide.panel,
+      camera:view.camera?.active,wrist:Number(wrist.value)};
+    if (!window.openai?.setWidgetState) return;
+    lastSaved = JSON.stringify(state);
+    window.openai.setWidgetState({modelContent:null, privateContent:state})?.catch(()=>{});
   }
   function restore(snapshot) {
     const state=snapshot?.privateContent||{};
+    lastSaved = null;
+    controls.size = state.size === '51 mm' ? '51 mm' : '47 mm';
+    scenario.value = state.scenario || 'normal';
+    if (!scenario.value) scenario.value = 'normal';
+    metric.checked = state.metric === true;
+    mock.cameraRadians = Number.isFinite(state.savedAngle) ? state.savedAngle : 0;
     time.value=Number.isFinite(state.time)?state.time:995;
     aim.value=Number.isFinite(state.heading)?state.heading:165;
+    wrist.value=Number.isFinite(state.wrist)?state.wrist:0;
     openPage(state.page,state.index,state.scene,true);
     if(state.guide && !state.closed) {
       buttons.onMenu();
@@ -205,6 +452,7 @@
         for(let i=0;i<state.panel;i++) buttons.onSelect();
       }
     }
+    if(state.camera && !state.closed)view.enterCamera();
     if(state.closed){closed=true;view.onHide();}
     paint();
   }
@@ -212,44 +460,159 @@
   // access and for mobile browsers that reserve long presses for the OS.
   let hold, consumed = false;
   function cancelHold(){ clearTimeout(hold); }
-  up.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary || event.button!==0) return;
+  function holdUp() {
     cancelHold(); consumed=false;
     hold=setTimeout(()=>{
-      if(closed) return;
+      if(closed || view.camera.active) return;
       consumed=true; buttons.onMenu(); paint(); save();
     },600);
+  }
+  up.addEventListener('pointerdown',event=>{
+    if(event.isPrimary && event.button===0) holdUp();
   });
-  for(const event of ['pointerup','pointercancel','pointerleave']) up.addEventListener(event,cancelHold);
+  up.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();
+    if(!event.repeat) holdUp();
+  });
+  up.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();
+    cancelHold();
+    up.click();
+  });
+  for(const event of ['pointerup','pointercancel','pointerleave','blur']) up.addEventListener(event,cancelHold);
   up.addEventListener('contextmenu',event=>event.preventDefault());
-  window.addEventListener('blur',cancelHold);
+  const start=get('[data-action=start]');
+  const startEvent={getKey:()=>WatchUi.KEY_START};
+  let startPressed=false;
+  function startDown() {
+    if(startPressed) return;
+    startPressed=true;
+    if(!closed) buttons.onKeyPressed(startEvent);
+  }
+  function startUp(cancelled=false) {
+    if(!startPressed) return;
+    startPressed=false;
+    if(closed){if(!cancelled){openPage();save();}return;}
+    if(cancelled){view.cancelStart();return;}
+    buttons.onKeyReleased(startEvent);
+    buttons.onSelect();
+    if(view.firstTapAt == null) finishStart();
+  }
+  start.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    startDown();
+  });
+  start.addEventListener('pointerup',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    startUp();
+  });
+  start.addEventListener('pointercancel',()=>startUp(true));
+  start.addEventListener('blur',()=>startUp(true));
+  start.addEventListener('pointerleave',()=>startUp(true));
+  start.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startDown();
+  });
+  start.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    event.preventDefault();startUp();
+  });
+  start.addEventListener('contextmenu',event=>event.preventDefault());
+  const down=get('[data-action=down]');
+  const downEvent={getKey:()=>WatchUi.KEY_DOWN};
+  let downPressed=false;
+  function downPress() {
+    if(downPressed || closed || !view.camera?.active) return;
+    downPressed=true;
+    buttons.onKeyPressed(downEvent);
+    paint();save();
+  }
+  function downRelease() {
+    if(!downPressed) return;
+    downPressed=false;
+    buttons.onKeyReleased(downEvent);
+  }
+  down.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary || event.button!==0) return;
+    downPress();
+  });
+  for(const event of ['pointerup','pointercancel','pointerleave','blur']) {
+    down.addEventListener(event,downRelease);
+  }
+  down.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!view.camera?.active) return;
+    event.preventDefault();
+    downPress();
+  });
+  down.addEventListener('keyup',event=>{
+    if(event.key!=='Enter' && event.key!==' ') return;
+    if(!downPressed) return;
+    event.preventDefault();
+    downRelease();
+  });
+  window.addEventListener('blur',()=>{cancelHold();startUp(true);downRelease();});
   for(const button of root.querySelectorAll('button[data-action]')) {
-    button.addEventListener('click',()=>{
+    button.addEventListener('click',event=>{
       const action=button.dataset.action;
       if(action==='up' && consumed) {consumed=false;return;}
+      if(action==='down' && view.camera?.active && event.detail>0) return;
+      // Pointer releases are handled above. Keep click-only activation accessible.
+      if(action==='start' && event.detail>0) return;
       if(closed){openPage();}
       else if(action==='menu') buttons.onMenu();
+      else if(action==='camera') { if(view.camera?.active) buttons.onBack(); else view.enterCamera(); }
       else if(action==='up') buttons.onPreviousPage();
       else if(action==='down') buttons.onNextPage();
       else if(action==='back' && !buttons.onBack()){closed=true;view.onHide();}
       else if(action==='start') {
-        buttons.onSelect();
-        if(mock.gps) mock.gps(fix(37.7749,-122.4194,mock.epoch,'America/Los_Angeles'));
+        startDown();startUp();return;
       }
       paint();save();
     });
   }
+  function displayChanged() {
+    paint();
+    save();
+  }
+  for (const button of sizes) {
+    button.addEventListener('click', () => {
+      controls.size = button.dataset.size;
+      displayChanged();
+    });
+  }
+  function loadScenario(name, useMetric = false) {
+    const motion = name === 'delayed' || name === 'silent';
+    const weather = ['missing','old','distant','unknown'].includes(name);
+    restore({privateContent:{
+      size:controls.size, scenario:name, metric:useMetric,
+      page:weather ? 2 : name === 'polar' ? 1 : 0,
+      time:name === 'polar' ? 720 : 995, camera:motion, wrist:motion ? 90 : 0
+    }});
+    save();
+  }
+  scenario.addEventListener('change', () => loadScenario(scenario.value, metric.checked));
+  get('#fl-reset').addEventListener('click', () => loadScenario('normal'));
+  metric.addEventListener('change', () => {
+    openPage(view.page, 0, view.guide.scene);
+    save();
+  });
   time.addEventListener('input',()=>openPage(view.page,0,view.guide.scene));
   aim.addEventListener('input',paint);
-  time.addEventListener('change',save);aim.addEventListener('change',save);
+  wrist.addEventListener('input',()=>{get('[for=fl-wrist]').value = wrist.value + '°';});
+  for (const input of [time, aim, wrist]) input.addEventListener('change',save);
   restore(window.openai?.widgetState);
   window.addEventListener('openai:set_globals',event=>{
     const globals=event.detail?.globals;
-    if(globals && 'widgetState' in globals) restore(globals.widgetState);
+    // A host can echo our save while tracking. Recreating the view would relock it.
+    if (globals && 'widgetState' in globals &&
+        JSON.stringify(globals.widgetState?.privateContent) !== lastSaved) restore(globals.widgetState);
   });
-  if(globalThis.Tweak){
-    const tweak=new Tweak({container:root,onChange:paint});
-    tweak.addSelect(controls,'size',{label:'Solar display', options:['47 mm','51 mm']});
+  if (globalThis.Tweak) {
+    const tweak = new Tweak({container:root,onChange:displayChanged});
+    tweak.addSelect(controls,'size',{label:'Solar display',options:['47 mm','51 mm']});
   }
 })();
 </script>

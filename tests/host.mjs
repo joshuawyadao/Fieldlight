@@ -7,6 +7,7 @@ function portable(code) {
   return code.replace(/^import .*;$/gm, '')
     .replace(/(\d)d\b/g, '$1')
     .replace(/ as [A-Za-z.]+(?:<Array>)?\??/g, '')
+    .replace(/:(\w+)\s*=>/g, '$1:')
     .replace(/method\(:(\w+)\)/g, '$1')
     .replace(/\(:test\)/g, '');
 }
@@ -29,11 +30,11 @@ function translate(path) {
 
 export function application() {
   return [read('mock-garmin.js'), ...['Solar', 'FieldWeather', 'FieldGuide', 'FieldScreen',
-    'FieldView', 'FieldlightApp'].map(translate)].join('\n');
+    'CameraMode', 'FieldView', 'FieldlightApp'].map(translate)].join('\n');
 }
 
 export function cases() {
-  const code = portable(['SolarTests.mc', 'WeatherTests.mc', 'GuideTests.mc'].map(read).join('\n'));
+  const code = portable(['SolarTests.mc', 'WeatherTests.mc', 'GuideTests.mc', 'CameraTests.mc'].map(read).join('\n'));
   const names = [...code.matchAll(/^function (\w+Test)\(/gm)].map(m => m[1]);
   return code + '\n[' + names + '].map(fn => [fn.name,fn(null)])';
 }

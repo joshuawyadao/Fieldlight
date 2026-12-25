@@ -22,12 +22,13 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
 
     // Keep Garmin's standalone MENU and swipe behaviors available.
     function onKeyPressed(event) {
-        view.keyDown(event.getKey());
-        return false;
+        return view.keyDown(event.getKey());
     }
 
     function onKeyReleased(event) {
         var key = event.getKey();
+        if (key == WatchUi.KEY_DOWN) { return view.releaseDown(); }
+        if (key == WatchUi.KEY_START || key == WatchUi.KEY_ENTER) { view.releaseStart(); }
         if (key == WatchUi.KEY_UP || key == WatchUi.KEY_MENU) {
             view.releaseUp(key == WatchUi.KEY_MENU);
         }
@@ -40,12 +41,12 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
     }
 
     function onNextPage() {
-        view.changePage(1);
+        view.nextPage();
         return true;
     }
 
     function onSelect() {
-        view.select();
+        view.startAction();
         return true;
     }
 
@@ -55,6 +56,11 @@ class FieldButtons extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() {
+        view.cancelStart();
+        if (view.camera.active) {
+            view.exitCamera();
+            return true;
+        }
         if (view.guide.active) {
             view.backFromGuide();
             return true;

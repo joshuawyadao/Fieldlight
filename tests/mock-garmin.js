@@ -31,15 +31,28 @@ const Gregorian = {
 };
 const Timer = { Timer: class {
   start(callback, delay, repeating) {
-    this.slot = repeating ? 'tick' : 'oneShot';
+    // Expose the independent tick and poll callbacks by their Monkey C names.
+    this.slot = repeating || callback.name === 'singleStart' ? callback.name : 'oneShot';
     mock[this.slot] = callback;
+    if (this.slot === 'poll') {
+      mock.pollMs = delay;
+      this.cancel = mock.schedulePoll?.(callback, delay);
+    }
+    if (this.slot === 'singleStart') {
+      this.cancel = mock.scheduleSingleStart?.(callback, delay);
+    }
     if (!repeating) mock.delay = delay;
   }
-  stop() { if (this.slot) mock[this.slot] = null; }
+  stop() {
+    this.cancel?.();
+    this.cancel = null;
+    if (this.slot) mock[this.slot] = null;
+  }
 }};
-const WatchUi = { KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
+const WatchUi = { KEY_DOWN: 8, KEY_UP: 13, KEY_MENU: 7, requestUpdate() {} };
 const View = { initialize() {} }, BehaviorDelegate = View, AppBase = View;
 const Sensor = { enableSensorEvents(fn) { mock.sensor = fn; } };
+Sensor.getInfo = () => ({accel: mock.accel == null ? null : Array.from(mock.accel)});
 const Position = {
   getInfo: () => mock.position, QUALITY_LAST_KNOWN: 1, QUALITY_POOR: 2,
   LOCATION_DISABLE: 2, LOCATION_ONE_SHOT: 0,
@@ -54,5 +67,20 @@ function fix(lat, lon, at, timeZone = null) {
 const System = { getTimer: () => mock.millis,
   getDeviceSettings: () => ({ distanceUnits: 1 }), UNIT_STATUTE: 1 };
 const Weather = { getCurrentConditions: () => mock.current, getHourlyForecast: () => mock.hours };
-const Graphics = { COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
+const Graphics = { COLOR_WHITE: 0xffffff, COLOR_BLACK: 0, COLOR_TRANSPARENT: -1,
   FONT_XTINY: 14, FONT_TINY: 16, FONT_SMALL: 19, FONT_MEDIUM: 23, FONT_LARGE: 31 };
+WatchUi.KEY_START = 18;
+WatchUi.KEY_ENTER = 4;
+const Storage = {getValue: key => mock[key] ?? null, setValue: (key,value) => {mock[key] = value;}};
+Sensor.registerSensorDataListener = fn => { mock.rotation = fn; };
+Sensor.unregisterSensorDataListener = () => { mock.rotation = null; };
+Graphics.createBufferedBitmap = ({width,height}) => {
+  const frame = mock.createBuffer(width,height);
+  frame.isCached = () => !mock.evicted;
+  return {get: () => frame};
+};
+Graphics.AffineTransform = class {
+  moves = [];
+  translate(x,y) { this.moves.push([x,y]); }
+  rotate(angle) { this.angle = angle; }
+};

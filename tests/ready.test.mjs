@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -117,4 +117,123 @@ test('SDK commands read ignored local.mk and preserve paths containing spaces', 
   } finally {
     rmSync(directory, {recursive: true, force: true});
   }
+});
+
+function solarFixture(t, profiles = []) {
+  const cwd = mkdtempSync(join(tmpdir(), 'Fieldlight release '));
+  t.after(() => rmSync(cwd, {recursive: true, force: true}));
+  const path = file => join(cwd, file);
+  const write = (file, data) => {
+    mkdirSync(dirname(path(file)), {recursive: true});
+    writeFileSync(path(file), data, {mode: 0o755});
+  };
+  for (const file of ['Makefile', 'tools/check-node.mjs', 'tools/ready.mjs', 'tools/release.sh']) {
+    write(file, readFileSync(new URL('../' + file, import.meta.url)));
+  }
+  // Exercise the real ready recipe without recursively running this test file.
+  for (const file of ['tests/offline.test.mjs', 'tests/ready.test.mjs',
+    'tests/simulator.test.mjs', 'tools/preview.mjs']) write(file, '');
+  write('local.mk', 'SDK_HOME := ' + path('fake SDK') + '\nKEY := ' + path('fake key.der') + '\n');
+  write('fake key.der', 'fixture');
+  write('fake SDK/bin/monkeyc', `#!/bin/sh
+set -eu
+device=generic
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -d) device=$2; shift ;;
+    -o) output=$2; shift ;;
+    -y) test -f "$2"; shift ;;
+  esac
+  shift
+done
+case "$device" in
+  fenix8solar47mm)
+    test ! -e build/47mm/FLight.prg
+    case "$FAULT" in
+      partial) echo partial > "$output"; exit 1 ;;
+      absent) exit 0 ;;
+      empty) : > "$output"; exit 0 ;;
+      link) ln -s "$PWD/fake key.der" "$output"; exit 0 ;;
+    esac ;;
+esac
+printf %s "$device" > "$output"
+printf %s "$device debug" > "$output.debug.xml"
+`);
+  for (const size of [47, 51]) {
+    write(`build/${size}mm/FLight.prg`, 'old ' + size);
+    write(`build/${size}mm/FLight.prg.debug.xml`, 'old debug ' + size);
+  }
+  for (const size of profiles) write(`profiles/fenix8solar${size}mm/compiler.json`, '{}');
+  const run = (target, fault = '', ...args) => spawnSync('make', [target, 'NODE=' + process.execPath, ...args], {
+    cwd, encoding: 'utf8', env: {PATH: process.env.PATH, CIQ_DEVICES_DIR: path('profiles'), FAULT: fault}
+  });
+  const release = size => path(`build/${size}mm/FLight.prg`);
+  const recovered = () => readdirSync(path('build/recovery')).map(folder =>
+    readFileSync(path('build/recovery/' + folder + '/FLight.prg.previous'), 'utf8')).sort();
+  return {run, release, recovered};
+}
+
+test('ready retires both old releases before offline checks or profile detection', t => {
+  for (const failEarly of [true, false]) {
+    const {run, release, recovered} = solarFixture(t);
+    const result = run('ready', '', ...(failEarly ? ['NODE=false'] : []));
+    if (failEarly) assert.notEqual(result.status, 0);
+    else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Offline only/);
+    }
+    for (const size of [47, 51]) assert.equal(existsSync(release(size)), false);
+    assert.deepEqual(recovered(), ['old 47', 'old 51']);
+  }
+});
+
+test('ready publishes only installed models and keeps earlier releases recoverable', t => {
+  const {run, release, recovered} = solarFixture(t, [51]);
+  const result = run('ready');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Skipping the uninstalled 47 mm/);
+  assert.equal(existsSync(release(47)), false);
+  assert.equal(readFileSync(release(51), 'utf8'), 'fenix8solar51mm');
+  assert.equal(readFileSync(release(51) + '.debug.xml', 'utf8'), 'fenix8solar51mm debug');
+  assert.deepEqual(recovered(), ['old 47', 'old 51']);
+});
+
+test('a partial failed build stays out of the install path while the other model succeeds', t => {
+  const {run, release, recovered} = solarFixture(t, [47, 51]);
+  const result = run('ready', 'partial');
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(result.stdout, /Built build\/47mm/);
+  assert.deepEqual(readdirSync(dirname(release(47))), [], 'no partial files remain');
+  assert.match(result.stdout, /Built build\/51mm/);
+  assert.equal(existsSync(release(47)), false);
+  assert.equal(readFileSync(release(51), 'utf8'), 'fenix8solar51mm');
+  assert.deepEqual(recovered(), ['old 47', 'old 51']);
+});
+
+test('direct builds reject failed prerequisites and invalid output for just the requested size', t => {
+  for (const fault of ['key', 'sdk', 'absent', 'empty', 'link']) {
+    const {run, release, recovered} = solarFixture(t);
+    const overrides = {key: ['KEY='], sdk: ['SDK_HOME=']};
+    const result = run('solar47', fault, ...(overrides[fault] || []));
+    assert.notEqual(result.status, 0, fault);
+    if (!overrides[fault]) assert.match(result.stderr, /No usable release/);
+    assert.equal(existsSync(release(47)), false, fault);
+    assert.equal(readFileSync(release(51), 'utf8'), 'old 51');
+    assert.deepEqual(recovered(), ['old 47']);
+  }
+});
+
+test('a direct retry can publish fresh output without overwriting earlier backups', t => {
+  const {run, release, recovered} = solarFixture(t);
+  for (const fault of ['', 'partial', '']) {
+    const result = run('solar47', fault);
+    if (fault) {
+      assert.notEqual(result.status, 0);
+      assert.equal(existsSync(release(47)), false);
+    } else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(release(47), 'utf8'), 'fenix8solar47mm');
+    }
+  }
+  assert.deepEqual(recovered(), ['fenix8solar47mm', 'old 47']);
 });

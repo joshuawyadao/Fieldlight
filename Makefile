@@ -8,7 +8,7 @@ COMPILER = JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" "$(SDK_HOME)/bin/monkeyc
 
 .PHONY: check preview smoke ready solar47 solar51 test47 test51 run47 run51 simulator check-sdk check-key check-runner
 check: check-node
-	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs
+	"$(NODE)" --test tests/offline.test.mjs tests/ready.test.mjs tests/simulator.test.mjs
 
 preview: check-node
 	"$(NODE)" tools/preview.mjs
@@ -35,12 +35,16 @@ check-runner: check-sdk
 		exit 1; \
 	fi
 
-.PHONY: verify
+.PHONY: benchmark verify
+benchmark: check-node
+	"$(NODE)" --test tests/benchmark.test.mjs
+
+# Keep the two test summaries expected by the pre-push verifier.
 verify: check preview
 	@test -s build/Fieldlight.html
 	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
 	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
-	"$(NODE)" --test tests/guides.test.mjs
+	"$(NODE)" --test tests/benchmark.test.mjs tests/guides.test.mjs tests/preview.test.mjs
 	"$(NODE)" tools/check-guides.mjs
 
 # Generic compiler checks only. These files must never be sideloaded.
@@ -51,15 +55,17 @@ smoke: check-key
 
 # Check the source and preview before attempting either installed Solar profile.
 ready:
+	@sh tools/release.sh retire 47 51
 	$(MAKE) check
 	$(MAKE) preview
 	$(MAKE) smoke
 	@echo "Offline checks, preview and generic Garmin compilation passed."
 	"$(NODE)" tools/ready.mjs "$(MAKE)"
 
-solar47 solar51: check-key
-	mkdir -p build/$(@:solar%=%)mm
-	$(COMPILER) -d fenix8solar$(@:solar%=%)mm -r -o build/$(@:solar%=%)mm/FLight.prg
+solar47 solar51:
+	@sh tools/release.sh retire $(@:solar%=%)
+	@$(MAKE) check-key
+	@sh tools/release.sh build $(@:solar%=%) env $(COMPILER)
 
 simulator: check-sdk
 	"$(SDK_HOME)/bin/connectiq"
@@ -70,7 +76,12 @@ run47 run51: check-key check-runner
 	$(COMPILER) -d fenix8solar$(@:run%=%)mm -o build/simulator/Demo$(@:run%=%).prg
 	"$(SDK_HOME)/bin/monkeydo" build/simulator/Demo$(@:run%=%).prg fenix8solar$(@:run%=%)mm
 
-test47 test51: check-key check-runner
+.PHONY: compile-test47 compile-test51
+compile-test47 compile-test51: check-key
 	mkdir -p build/tests
-	$(COMPILER) -d fenix8solar$(@:test%=%)mm -t -o build/tests/Test$(@:test%=%).prg
-	"$(SDK_HOME)/bin/monkeydo" build/tests/Test$(@:test%=%).prg fenix8solar$(@:test%=%)mm -t
+	$(COMPILER) -d fenix8solar$(@:compile-test%=%)mm -t -o build/tests/Test$(@:compile-test%=%).prg
+
+test47: compile-test47
+test51: compile-test51
+test47 test51: check-runner check-node
+	"$(NODE)" tools/simulator-tests.mjs "$(SDK_HOME)/bin/monkeydo" build/tests/Test$(@:test%=%).prg fenix8solar$(@:test%=%)mm
