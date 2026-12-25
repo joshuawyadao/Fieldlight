@@ -969,7 +969,7 @@ for (const size of [260, 280]) {
   });
 }
 
-function unlockCamera(size = 260) {
+function cameraBeforeDraw(size) {
   const app = boot();
   const {mock, FieldlightApp, run} = app;
   mock.cameraRadians = 0.5;
@@ -983,10 +983,15 @@ function unlockCamera(size = 260) {
   view.onShow();
   keys.onMenu();
   view.enterCamera();
-  draw();
-  keys.onNextPage();
-  draw();
   return {...app, view, keys, draw, batch, frames, face};
+}
+
+function unlockCamera(size = 260) {
+  const camera = cameraBeforeDraw(size);
+  camera.draw();
+  camera.keys.onNextPage();
+  camera.draw();
+  return camera;
 }
 
 for (const size of [260, 280]) {
@@ -1494,6 +1499,135 @@ for (const size of [260, 280]) {
     assert.equal(mock.poll, null);
     assert.equal(mock.rotation, null);
     keys.onKeyReleased(down);
+    view.onHide();
+  });
+}
+
+// Require the fault to occur, but allow future watch code to handle it internally.
+// An unrelated exception must still fail the test.
+function injectFault(t, api, method, description, action) {
+  const original = api[method];
+  const fault = new Error(description);
+  let triggered = false;
+  api[method] = () => { triggered = true; throw fault; };
+  try {
+    action();
+  } catch (error) {
+    if (error !== fault) throw error;
+    t.diagnostic(description + ' reached the caller.');
+  } finally {
+    api[method] = original;
+  }
+  assert.ok(triggered, description);
+}
+
+for (const size of [260, 280]) {
+  test(size + 'px redraws after bitmap allocation and restore failures clear', t => {
+    const {mock, run, view, keys, draw, frames} = cameraBeforeDraw(size);
+    injectFault(t, run('Graphics'), 'createBufferedBitmap', 'Bitmap allocation failure', draw);
+    assert.equal(mock.cameraRadians, 0.5);
+    assert.equal(draw(), 'Locked');
+    assert.equal(frames.at(-1), 0.5);
+
+    keys.onNextPage();
+    injectFault(t, view.camera.buffer, 'get', 'Cached bitmap restore failure', draw);
+    if (mock.poll && mock.rotation) t.diagnostic('Tracking continued after the failed draw.');
+    assert.equal(draw(), 'Unlocked');
+    keys.onBack();
+    assert.equal(view.camera.buffer, null);
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    view.onHide();
+  });
+
+  test(size + 'px keeps the durable angle after a failed lock save', t => {
+    const {mock, run, view, keys, draw, frames} = unlockCamera(size);
+    const down = {getKey: () => 8};
+    mock.accel = [-1000, 0, 0];
+    pollWrist(mock);
+    draw();
+    assert.notEqual(frames.at(-1), 0.5);
+    injectFault(t, run('Storage'), 'setValue', 'Angle save failure', () => keys.onKeyPressed(down));
+    keys.onKeyReleased(down);
+    if (view.camera.saved !== mock.cameraRadians) {
+      t.diagnostic('The in-memory lock differs from the stored angle until reentry.');
+    }
+    assert.equal(mock.cameraRadians, 0.5, 'the durable value remains unchanged');
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    keys.onBack();
+    view.enterCamera();
+    assert.equal(draw(), 'Locked');
+    assert.equal(frames.at(-1), 0.5, 'reentry reads the previous durable angle');
+    view.onHide();
+    assert.equal(view.camera.buffer, null);
+  });
+
+  test(size + 'px expires missing direct and batch readings, then accepts a fresh retry', t => {
+    const {mock, batch, view, keys, draw, frames} = unlockCamera(size);
+    const latePoll = mock.poll, lateBatch = mock.rotation;
+    mock.accel = null;
+    lateBatch(batch([], []));
+    pollWrist(mock, 100);
+    assert.equal(mock.millis, 10000);
+    assert.equal(draw(), 'Unlocked');
+    mock.millis = 14999;
+    latePoll();
+    assert.equal(draw(), 'Unlocked');
+    assert.equal(frames.at(-1), 0.5);
+    assert.equal(mock.cameraRadians, 0.5);
+    mock.millis = 15000;
+    latePoll();
+    assert.equal(draw(), 'Timed out');
+    t.diagnostic('No reading leaves Unlocked visible until the 15-second deadline.');
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(view.camera.session, null);
+    keys.onNextPage();
+    assert.equal(draw(), 'Unlocked');
+    lateBatch(batch([-1000], [0]));
+    latePoll();
+    assert.equal(view.camera.angle, 0.5, 'callbacks from the expired session stay inert');
+    mock.rotation(batch([-1000], [0]));
+    pollWrist(mock, 10);
+    draw();
+    assert.ok(Math.cos(frames.at(-1) - Math.PI / 2) > 0.999999);
+    keys.onBack();
+    assert.equal(mock.cameraRadians, 0.5, 'a retried but unconfirmed angle is discarded');
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    view.onHide();
+  });
+
+  test(size + 'px dropped DOWN release cannot save at expiry and recovers after release', t => {
+    const {mock, view, keys, draw, frames} = unlockCamera(size);
+    const down = {getKey: () => 8};
+    keys.onKeyPressed(down);
+    keys.onKeyReleased(down);
+    keys.onKeyPressed(down); // Lose this release while turning the wrist.
+    mock.accel = [-1000, 0, 0];
+    pollWrist(mock);
+    assert.equal(draw(), 'Unlocked');
+    assert.notEqual(frames.at(-1), 0.5);
+    mock.millis = view.camera.session.started + 15000;
+    mock.poll();
+    assert.equal(draw(), 'Timed out');
+    assert.equal(frames.at(-1), 0.5);
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    keys.onKeyPressed(down);
+    keys.onKeyReleased(down);
+    assert.equal(mock.cameraRadians, 0.5, 'a held press cannot lock an expired angle');
+    if (!view.camera.unlocked) {
+      t.diagnostic('The first DOWN after a dropped release was ignored.');
+      keys.onKeyPressed(down);
+      keys.onKeyReleased(down);
+    }
+    assert.equal(draw(), 'Unlocked');
+    keys.onBack();
+    assert.equal(mock.poll, null);
+    assert.equal(mock.rotation, null);
+    assert.equal(mock.cameraRadians, 0.5);
     view.onHide();
   });
 }
