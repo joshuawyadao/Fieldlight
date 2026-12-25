@@ -12,6 +12,10 @@ These records explain the [current design](Architecture.md). For a consequential
 
 **Accepted.** [FieldView](../source/FieldView.mc) reuses a recent timestamped fix in memory and expires it. This limits retained location data. The photographer may need a fresh fix after a delay. Keep the guide accessible without GPS and test missing readings before relying on the display.
 
+## Keep only fresh releases at the USB copy paths
+
+**Accepted December 25, 2026.** An offline check can succeed with no Solar profiles, and a compiler can leave a partial file after an error. Move prior files into separate recovery folders before checking prerequisites. [Stage each release](../tools/release.sh) in its model folder and move the program into place only after the compiler succeeds and writes a nonempty regular file. This preserves earlier builds at the cost of local disk space. [Synthetic SDK tests](../tests/ready.test.mjs) cover skips, failures, retries and independent results for the two sizes.
+
 ## Report simulator results and runner exits separately
 
 **Accepted December 25, 2026.** Keep the original runner output and require a complete matching test report and a successful process exit. Saved macOS SDK 9.3.1 logs showed exit 1 both after all tests passed and when no report arrived. Treating that code as success could conceal a lost connection. This means a [known parser mismatch](First-Test.md#reading-simulator-results) still fails the command. Recheck the report format and [synthetic cases](../tests/simulator.test.mjs) when changing SDK versions.

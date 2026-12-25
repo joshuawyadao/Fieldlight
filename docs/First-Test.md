@@ -5,13 +5,15 @@ The question for this test is whether you can spot the answer in one glance and 
 ## On the Mac
 
 1. Follow the [build setup](../README.md#build-and-install) to install the Connect IQ SDK, download your fēnix 8 **Solar** profile and configure `local.mk` with your own signing key. The [browser preview](../README.md#try-it) works without these steps.
-2. From the Fieldlight folder run `make ready`. Look for the release path matching your watch. An **Offline only** message means no device file was built. If one size is installed, a warning about the other model can remain.
+2. From the Fieldlight folder run `make ready`. Wait for **Published** and your exact release path below. **Offline only** means neither watch file was built. If your model was skipped or failed, fix the problem and rebuild before copying anything.
 3. Run `make simulator`. Wait for the simulator to open, then use the commands for your model in order. Check its test report for failures before loading the interactive app.
 
 | Solar case | Native tests | Interactive app | Release for USB |
 | --- | --- | --- | --- |
 | 47 mm | `make test47` | `make run47` | `build/47mm/FLight.prg` |
 | 51 mm | `make test51` | `make run51` | `build/51mm/FLight.prg` |
+
+`make ready` moves both prior releases into separate folders under `build/recovery/` before checks begin. `make solar47` and `make solar51` do this only for the requested size. Each backup is named `FLight.prg.previous`. Keep these for recovery only. Let one build finish before starting another for the same model in this folder.
 
 If the display or buttons fail in the simulator, record the model, screen, input and result. For a watch trial, follow the [sideload steps](../README.md#build-and-install) using only the matching release above.
 
