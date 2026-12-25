@@ -573,11 +573,14 @@
       paint();save();
     });
   }
+  function displayChanged() {
+    paint();
+    save();
+  }
   for (const button of sizes) {
     button.addEventListener('click', () => {
       controls.size = button.dataset.size;
-      paint();
-      save();
+      displayChanged();
     });
   }
   function loadScenario(name, useMetric = false) {
@@ -608,7 +611,7 @@
         JSON.stringify(globals.widgetState?.privateContent) !== lastSaved) restore(globals.widgetState);
   });
   if (globalThis.Tweak) {
-    const tweak = new Tweak({container:root,onChange:paint});
+    const tweak = new Tweak({container:root,onChange:displayChanged});
     tweak.addSelect(controls,'size',{label:'Solar display',options:['47 mm','51 mm']});
   }
 })();

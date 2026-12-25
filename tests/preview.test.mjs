@@ -204,6 +204,7 @@ test('host size edits, held keys and echoed widget state keep the same live view
   assert.match(text(), /START HERE.*Backlit portrait.*Locked/);
   host.model.size = '47 mm';
   host.paint();
+  assert.equal(host.saved.privateContent.size, '47 mm');
   assert.equal(get('canvas').width, 520);
   assert.match(text(), /Backlit portrait.*Locked/);
   choose('delayed');
