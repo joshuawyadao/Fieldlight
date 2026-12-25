@@ -35,8 +35,11 @@ check-runner: check-sdk
 		exit 1; \
 	fi
 
-.PHONY: verify
-verify: check preview
+.PHONY: benchmark verify
+benchmark: check-node
+	"$(NODE)" --test tests/benchmark.test.mjs
+
+verify: check preview benchmark
 	@test -s build/Fieldlight.html
 	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
 	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
