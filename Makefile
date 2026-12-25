@@ -51,15 +51,17 @@ smoke: check-key
 
 # Check the source and preview before attempting either installed Solar profile.
 ready:
+	@sh tools/release.sh retire 47 51
 	$(MAKE) check
 	$(MAKE) preview
 	$(MAKE) smoke
 	@echo "Offline checks, preview and generic Garmin compilation passed."
 	"$(NODE)" tools/ready.mjs "$(MAKE)"
 
-solar47 solar51: check-key
-	mkdir -p build/$(@:solar%=%)mm
-	$(COMPILER) -d fenix8solar$(@:solar%=%)mm -r -o build/$(@:solar%=%)mm/FLight.prg
+solar47 solar51:
+	@sh tools/release.sh retire $(@:solar%=%)
+	@$(MAKE) check-key
+	@sh tools/release.sh build $(@:solar%=%) env $(COMPILER)
 
 simulator: check-sdk
 	"$(SDK_HOME)/bin/connectiq"
