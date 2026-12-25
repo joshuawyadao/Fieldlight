@@ -1,20 +1,20 @@
 # Plan
 
-Reproduce Camera Mode failures offline and protect both Solar install paths from skipped and failed builds while the maintainer tests the current watch app.
+Improve the offline Fieldlight preview and turn the Camera Mode workload measurements into repeatable regression checks while preserving the watch app under manual test.
 
 ## Scope
-- In: Host fault injection, model-specific release staging and recovery, synthetic build tests and installation guidance on draft PR #2.
-- Out: Changes to watch code or behavior, existing local watch files, simulator sessions, hardware testing, installation and merging.
+- In: Standalone and embedded preview controls, synthetic conditions, button labels, simulated performance limits, automated tests and documentation on draft PR #2.
+- Out: Watch source, Garmin test programs, resources, device builds, installations, foreground windows, live readings and hardware performance claims.
 
 ## Action items
-- [x] Confirm the clean camera branch at `f199b9d`, the PR head, current main and existing build and host checks.
-- [x] Have the test owner simulate graphics failures, failed saves, missing readings and dropped DOWN releases at both sizes in tests/offline.test.mjs.
-- [x] Have the lead protect the release paths before checks and publish only fresh successful output for each model, preserving prior files for recovery.
-- [x] Exercise skipped profiles, early failures, missing or partial output and independent successes with a temporary fake SDK.
-- [x] Run focused host and build tests in the shared checkout, then inspect the combined diff and compare watch inputs.
-- [x] Run make ready and both native test compiles in an isolated export and compare releases with the current manual builds.
-- [x] Update README.md, docs/First-Test.md, docs/Status.md and docs/Decisions.md with copy rules, known failures and verification limits.
-- [x] Run make verify, check the final diff and push the camera branch for CI Verify.
+- [x] Check the clean camera branch at `a531a85`, draft head, main, preview, host adapter and earlier workload measurements.
+- [ ] Have the benchmark owner add deterministic checks for both sizes in tests/benchmark.test.mjs covering workload, motion timing, lock and cleanup.
+- [ ] Have the lead add size and scenario controls, reset, accurate action labels and safe preview timer handling in tools/preview.html.
+- [ ] Exercise both displays, synthetic weather, polar light, delayed batches, silent sensors, selection and reset in preview tests.
+- [ ] Add make benchmark and run the preview checks and benchmarks through make verify without requiring a browser or SDK in CI.
+- [ ] Verify the generated preview with an isolated Chromium Headless Shell, including keyboard and pointer controls, narrow layouts and accessible names.
+- [ ] Update README.md, docs/Architecture.md, docs/Decisions.md and docs/Status.md with usage, measurements and limitations.
+- [ ] Run make verify, compare all watch inputs and existing binaries, check the integrated diff and push the branch for CI Verify.
 
 ## Open questions
 - None
