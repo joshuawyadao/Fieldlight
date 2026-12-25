@@ -25,7 +25,7 @@ If you do not have write access, fork the repository and use the same branch nam
 
 ## Offline verification
 
-Run `make verify` from the Git checkout. It runs `make check preview benchmark`, checks the generated app and guide markers, exercises preview controls, tests the guide checker and checks local links. The shorter `make check preview` and `make benchmark` work in a source export.
+Run `make verify` from the Git checkout. It runs `make check preview`, checks the generated app and guide markers, then runs the benchmarks, preview tests and guide tests together before checking local links. The shorter `make check preview` and `make benchmark` work in a source export.
 
 For a preview change, run `node --test tests/preview.test.mjs` and check the [scenarios](README.md#try-it) on both sizes. The automated tests use a simulated clock and drawing surface. Check actual text fit and pointer and keyboard input in a browser. For a benchmark failure, compare the affected scenario with the [recorded measurements](docs/Status.md#preview-and-benchmarks) before adjusting a limit.
 

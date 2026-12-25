@@ -39,11 +39,12 @@ check-runner: check-sdk
 benchmark: check-node
 	"$(NODE)" --test tests/benchmark.test.mjs
 
-verify: check preview benchmark
+# Keep the two test summaries expected by the pre-push verifier.
+verify: check preview
 	@test -s build/Fieldlight.html
 	@grep -Fq 'function FieldlightApp(' build/Fieldlight.html
 	@grep -Fq 'function FieldGuide(' build/Fieldlight.html
-	"$(NODE)" --test tests/guides.test.mjs tests/preview.test.mjs
+	"$(NODE)" --test tests/benchmark.test.mjs tests/guides.test.mjs tests/preview.test.mjs
 	"$(NODE)" tools/check-guides.mjs
 
 # Generic compiler checks only. These files must never be sideloaded.
