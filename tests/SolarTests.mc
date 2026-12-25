@@ -25,6 +25,50 @@ function solarExtremesTest(logger) {
 }
 
 (:test)
+function solarSouthernPolarDayAndNightTest(logger) {
+    // At 78 S the sun never crosses the display thresholds on either solstice.
+    var longitude = 15;
+    var summerEpoch = 1797854400;
+    var winterEpoch = 1782043200;
+    var summer = Solar.windows(Solar.dayIndex(summerEpoch, longitude), -78, longitude);
+    var winter = Solar.windows(Solar.dayIndex(winterEpoch, longitude), -78, longitude);
+    for (var half = 0; half < 2; half += 1) {
+        for (var level = 0; level < 4; level += 1) {
+            Test.assert(summer[half][level] == null);
+            Test.assert(winter[half][level] == null);
+        }
+    }
+    Test.assert(Solar.nextEvent(summerEpoch, summer) == null);
+    Test.assert(Solar.nextEvent(winterEpoch, winter) == null);
+    return true;
+}
+
+(:test)
+function solarSouthernPartialTwilightTest(logger) {
+    // The summer sun sets without reaching blue hour at 65 S.
+    var summerEpoch = 1797854400;
+    var summer = Solar.windows(Solar.dayIndex(summerEpoch, 15), -65, 15);
+    Test.assert(summer[1][0] == null && summer[1][1] == null);
+    Test.assert(summer[1][2] != null && summer[1][3] != null);
+    var next = Solar.nextEvent(summerEpoch, summer);
+    Test.assertEqual(next[0], summer[1][3]);
+    Test.assertEqual(next[1], "Golden");
+    next = Solar.nextEvent(summer[1][3], summer);
+    Test.assertEqual(next[0], summer[1][2]);
+    Test.assertEqual(next[1], "Sunset");
+
+    // The winter sun crosses the first blue-hour level but never reaches sunrise.
+    var winterEpoch = 1782043200;
+    var winter = Solar.windows(Solar.dayIndex(winterEpoch, 15), -72, 15);
+    Test.assert(winter[1][0] != null);
+    Test.assert(winter[1][1] == null && winter[1][2] == null && winter[1][3] == null);
+    next = Solar.nextEvent(winterEpoch, winter);
+    Test.assertEqual(next[0], winter[1][0]);
+    Test.assertEqual(next[1], "Blue ends");
+    return true;
+}
+
+(:test)
 function solarLightTest(logger) {
     Test.assertEqual(Solar.lighting(360), "Backlight");
     Test.assertEqual(Solar.lighting(-90), "Side left");
